@@ -132,7 +132,7 @@ await seite.click('#ladegut-neu'); await seite.click('[data-ladegut="ibc"]'); aw
 const ibc = await seite.evaluate(() => window.lasi.auswahl().id);
 pruefe((await seite.textContent('#leiste-status')).includes('rückwärts'), 'IBC allein ist nach hinten ungesichert');
 const anzahl = (await lage()).objekte.length;
-await seite.click('[data-aktion="gurt"]'); await seite.click('[data-neu="kopf-hinten"]'); await kurz();
+await seite.click('[data-aktion="gurt"]'); await seite.click('[data-verteiler]'); await seite.click('[data-neu="kopf-hinten"]'); await kurz(); // EPAL als Lastverteiler einschalten
 const nachKopf = await lage();
 const stehend = nachKopf.objekte.filter((o) => o.hochkant);
 pruefe(nachKopf.objekte.length === anzahl + 1 && stehend.length === 1, 'Kopfschlinge stellt eine Palette hochkant hinter die Ladung');
