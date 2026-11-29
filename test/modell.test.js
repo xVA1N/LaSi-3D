@@ -533,3 +533,17 @@ test('Netzgurte: an den Ecken schräg zur Mitte (halten auch längs), dazwischen
   assert.ok(ecken.ergebnisse.every((e) => e.richtungen.vorwaerts.verfahren.direkt.hat > 0 && e.richtungen.rueckwaerts.verfahren.direkt.hat > 0));
   assert.match(p({ objekte, gurte: [netz, paar('c', 2)], flaeche }).gurte[1].mangel, /nicht am Netz/);
 });
+
+test('Netzgurt: Zurrpunkt unten von Hand versetzt macht ihn schräg, an der Ecke gerade gestellt nicht', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const fass = (id, x, z) => ({ id, typ: 'ladung', name: 'Fass', form: 'zylinder', material: 'stahl', masse: 220, l: 0.6, b: 0.6, h: 0.9, x, z, drehung: 0 });
+  const objekte = [fass('a', -0.3, 0), fass('b', 0.3, 0)];
+  const netz = { id: 'n', art: 'netz', x: 0, z: 0, l: 1.26, b: 0.66 };
+  const paar = (mehr) => ({ id: 'g', art: 'netzgurt', netz: 'n', x: 0, stf: 500, lc: 2500, zweiRatschen: false, ...mehr });
+  const versetzt = p({ objekte, gurte: [netz, paar({ ankerX: 1.0 })], flaeche });
+  assert.equal(versetzt.gurte[1].schraeg, true);
+  assert.ok(versetzt.ergebnisse[0].richtungen.rueckwaerts.verfahren.direkt.hat > 0); // Zurrpunkt weiter vorne: hält nach hinten
+  const ecke = p({ objekte, gurte: [netz, paar({ x: -0.6, ankerX: -0.6 })], flaeche });
+  assert.equal(ecke.gurte[1].schraeg, false);
+  assert.equal(ecke.ergebnisse[0].richtungen.vorwaerts.verfahren.direkt.hat, 0);
+});

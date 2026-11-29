@@ -1173,7 +1173,7 @@ function gurtStatusText(g) {
   if (g.art === 'netzgurt') {
     if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
     const n = gurt(g.netz), ecke = n && (Math.abs(g.x - (n.x - n.l / 2)) < 0.1 || Math.abs(g.x - (n.x + n.l / 2)) < 0.1);
-    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · ${info.ecke ? 'Ecke, schräg zur Mitte gezurrt (hält auch längs)' : 'gerade nach unten'} · ${zahl(fahrzeug().laenge / 2 - g.x, 2)} m ab Stirnwand` };
+    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · ${info.schraeg ? `schräg gezurrt, Zurrpunkt ${zahl(fahrzeug().laenge / 2 - info.ankerX, 2)} m ab Stirnwand (hält auch längs)` : 'gerade nach unten'} · oben ${zahl(fahrzeug().laenge / 2 - g.x, 2)} m ab Stirnwand` };
   }
   if (g.art === 'netz') {
     if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
@@ -1407,7 +1407,7 @@ $('leiste-knoepfe').addEventListener('click', (ev) => {
 function fuehreAus(aktion) {
   const o = gewaehltesObjekt(), g = gewaehlterGurt();
   const L = fahrzeug().laenge;
-  if (aktion === 'bearbeiten') { if (o) oeffneObjektBlatt(); else if (g.art === 'netz') oeffneNetzBlatt(); else if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'direkt') oeffneDirektBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneGurtBlatt(); return; }
+  if (aktion === 'bearbeiten') { if (o) oeffneObjektBlatt(); else if (g.art === 'netz') oeffneNetzBlatt(); else if (g.art === 'netzgurt') oeffneNetzgurtBlatt(); else if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'direkt') oeffneDirektBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneGurtBlatt(); return; }
   if (o) {
     const { wurzel, gruppe } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
     if (aktion === 'anwand') anWand(zustand.objekte, ergebnis.lage, o, fahrzeug());
@@ -1814,6 +1814,15 @@ function setzeWert(name, v) {
   } else if (g) {
     if (name === 'abstand') g.x = Math.round((fahrzeug().laenge / 2 - v) * 1000) / 1000;
     else if (name === 'zurrabstand') g.abstand = kopfAbstand(v);
+    else if (name === 'ngx') g.x = Math.round((fahrzeug().laenge / 2 - v) * 100) / 100;
+    else if (name === 'nga') {
+      const x = fahrzeug().laenge / 2 - v;
+      g.ankerX = zurrpunkt().art === 'schiene' ? Math.round(x * 20) / 20 : naechsterZurrpunkt(fahrzeug().laenge, x);
+      blattInhalt.querySelector('[data-netzanker-auto]')?.classList.remove('an');
+      // angezeigten Wert auf den tatsächlichen Zurrpunkt setzen (Raster 0,5 m)
+      const feld = blattInhalt.querySelector('.step[data-feld="nga"] input');
+      if (feld) feld.value = (fahrzeug().laenge / 2 - g.ankerX).toFixed(2);
+    }
     else if (name === 'nl') g.l = v;
     else if (name === 'nb') g.b = v;
     else if (name === 'kopfhoehe') { const hf = ergebnis.gurte.find((i) => i.id === g.id)?.flaecheHoehe ?? 1; g.hoehe = Math.min(Math.max(v / hf, 0.1), 0.95); }
@@ -1859,12 +1868,16 @@ blattInhalt.addEventListener('click', (ev) => {
     aendere();
     oeffneObjektBlatt();
     blattInhalt.querySelector('details.mehr').open = true;
+  } else if (el.hasAttribute('data-netzanker-auto') && g) {
+    delete g.ankerX;
+    aendere();
+    oeffneNetzgurtBlatt();
   } else if (el.dataset.zm && g) {
     // Zurrmittel für Direkt-/Kopf-/Buchtlashing: nur LC übernehmen
     const t = ZURRMITTEL_DIREKT.find((x) => x.id === el.dataset.zm);
     if (el.dataset.feld === 'dlc') { setzeDirekt(g, 'lc', t.lc); setzeDirekt(g, 'mittel', t.id); } else { g.lc = t.lc; g.mittel = t.id; }
     aendere();
-    if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneDirektBlatt();
+    if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else if (g.art === 'netzgurt') oeffneNetzgurtBlatt(); else oeffneDirektBlatt();
   } else if (el.dataset.gurttyp && g) {
     const t = GURTTYPEN.find((x) => x.id === el.dataset.gurttyp);
     g.stf = t.stf; g.lc = t.lc;
@@ -1980,6 +1993,24 @@ function setzeNetz() {
   auswahl = { art: 'gurt', id: g.id };
   aendere();
 }
+// Netzgurt: oberen Punkt (am Netzrand) und unteren Punkt (Zurrpunkt am Rahmen) einzeln verschieben
+function oeffneNetzgurtBlatt() {
+  const g = gewaehlterGurt();
+  if (!g) return;
+  const L = fahrzeug().laenge, info = ergebnis.gurte.find((i) => i.id === g.id);
+  const schiene = zurrpunkt().art === 'schiene';
+  oeffneBlatt(`<h3 id="blatt-titel">Netzgurt (Paar)</h3><div class="lage" id="blatt-lage"></div>
+    ${feld('Vorspannkraft S<sub>TF</sub> (vom Etikett)', stepper('stf', g.stf, { schritt: 50, min: 50, max: 2000, einheit: 'daN', nk: 0 }))}
+    ${feld('Zurrkraft LC', stepper('lc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'lc'))}
+    <div class="drei" style="grid-template-columns:1fr 1fr">
+      ${feld('Oben am Netzrand (ab Stirnwand)', stepper('ngx', L / 2 - g.x, { schritt: 0.05, min: 0, max: L, einheit: 'm', nk: 2 }))}
+      ${feld('Unten am Zurrpunkt (ab Stirnwand)', stepper('nga', L / 2 - (info?.ankerX ?? g.x), { schritt: schiene ? 0.05 : 0.5, min: 0, max: L, einheit: 'm', nk: 2 }))}
+    </div>
+    <div class="chips"><button type="button" data-netzanker-auto class="${g.ankerX == null ? 'an' : ''}">Zurrpunkt automatisch (Ecke schräg zur Mitte, sonst gerade)</button></div>
+    <p class="werte">Liegt der Zurrpunkt längs versetzt zum oberen Punkt, zieht der Gurt schräg und hält zusätzlich längs (Direktzurrung mit LC). Gerade nach unten wirkt er nur als Niederzurrung (S<sub>TF</sub>). Nach Norm werden die Verfahren getrennt gerechnet.</p>
+    ${fuss()}`);
+}
+
 function oeffneNetzBlatt() {
   const g = gewaehlterGurt();
   if (!g) return;
@@ -2404,6 +2435,7 @@ setzeAnsicht(ansicht, true);
 
 // für die Seitentests
 window.lasi = {
+  waehle(art, id) { auswahl = { art, id }; aktualisiere(); },
   zustand: () => zustand, ergebnis: () => ergebnis, auswahl: () => auswahl, ansicht: () => ansicht,
   uebermass: () => uebermass,
   fahrt: () => fahrt && { fertig: fahrt.fertig, z: fahrt.z.map((u) => ({ id: u.id, x: u.x, z: u.z, kipp: u.kipp, faellt: u.faellt })) },

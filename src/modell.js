@@ -435,7 +435,10 @@ export function pruefe({ objekte, gurte, flaeche }) {
       const yRand = Math.max(0.05, netz.oben - 0.3);
       const mitte = (netz.r.x0 + netz.r.x1) / 2;
       const ecke = Math.abs(g.x - netz.r.x0) < 0.15 || Math.abs(g.x - netz.r.x1) < 0.15;
-      const ankerX = ecke ? g.x + Math.sign(mitte - g.x) * Math.min(0.8, Math.abs(mitte - g.x)) : g.x;
+      // Zurrpunkt unten: von Hand gesetzt (g.ankerX) oder automatisch – Ecke schräg zur Mitte, sonst gerade darunter
+      const ankerAuto = ecke ? g.x + Math.sign(mitte - g.x) * Math.min(0.8, Math.abs(mitte - g.x)) : g.x;
+      const ankerX = Math.min(Math.max(g.ankerX ?? ankerAuto, -flaeche.laenge / 2), flaeche.laenge / 2);
+      const schraeg = Math.abs(ankerX - g.x) > 0.1; // schräg gezurrt hält auch längs (Direktzurrung)
       const seiten = [[netz.r.z0, -Bz], [netz.r.z1, Bz]].map(([zR, zA]) => {
         const p0 = { x: g.x, y: yRand, z: zR }, a = { x: ankerX, y: 0, z: zA };
         const v = { x: a.x - p0.x, y: a.y - p0.y, z: a.z - p0.z }, n = Math.hypot(v.x, v.y, v.z) || 1;
@@ -443,14 +446,14 @@ export function pruefe({ objekte, gurte, flaeche }) {
         return { zR, zA, d, sin: -d.y };
       });
       const grad = (x) => (Math.asin(Math.min(1, x)) * 180) / Math.PI;
-      const info = { id: g.id, art: 'netzgurt', getroffen: netz.einheiten.map((e) => e.id), x: g.x, ankerX, ecke, yRand, seiten, winkel: grad((seiten[0].sin + seiten[1].sin) / 2) };
+      const info = { id: g.id, art: 'netzgurt', getroffen: netz.einheiten.map((e) => e.id), x: g.x, ankerX, ecke, schraeg, yRand, seiten, winkel: grad((seiten[0].sin + seiten[1].sin) / 2) };
       if (g.x < netz.r.x0 - 1e-6 || g.x > netz.r.x1 + 1e-6) return mangel(g, info, 'Netzgurt liegt nicht am Netz.');
-      info.punkt = punktLast(g, ankerX, -1, ecke ? Math.min(g.lc, zp.lc * winkelFaktor(zp, grad(seiten[0].sin))) : rechenkraftDaN(g), grad(seiten[0].sin));
-      const rechts = punktLast(g, ankerX, 1, ecke ? Math.min(g.lc, zp.lc * winkelFaktor(zp, grad(seiten[1].sin))) : rechenkraftDaN(g), grad(seiten[1].sin));
+      info.punkt = punktLast(g, ankerX, -1, schraeg ? Math.min(g.lc, zp.lc * winkelFaktor(zp, grad(seiten[0].sin))) : rechenkraftDaN(g), grad(seiten[0].sin));
+      const rechts = punktLast(g, ankerX, 1, schraeg ? Math.min(g.lc, zp.lc * winkelFaktor(zp, grad(seiten[1].sin))) : rechenkraftDaN(g), grad(seiten[1].sin));
       if (rechts.zul < info.punkt.zul) info.punkt = rechts;
       if (rechenkraftDaN(g) > info.punkt.zul + 1e-9) return mangel(g, info, `Vorspannkraft ${rechenkraftDaN(g)} daN ist mehr, als der Zurrpunkt hält (${Math.round(info.punkt.zul)} daN).`);
       const lcWirksam = Math.min(g.lc, info.punkt.zul);
-      if (ecke) info.lcWirksam = lcWirksam;
+      if (schraeg) info.lcWirksam = lcWirksam;
       const ft = rechenkraftDaN(g) * 10, summe = netz.einheiten.reduce((s2, e) => s2 + e.masseGesamt, 0);
       const darunter = (e) => (e.unten ? [e.unten, ...darunter(e.unten)] : []);
       for (const oben of netz.einheiten) {
@@ -459,7 +462,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
           const b = beitrag.get(e.id);
           b.reib += e.mu * (seiten[0].sin + seiten[1].sin) * ft * anteil;
           b.kipp += ft * e.basis.lz * ((seiten[0].sin + seiten[1].sin) / 2) * anteil;
-          if (ecke) {
+          if (schraeg) {
             for (const sd of seiten) {
               const w = direktWirkung(sd.d, lcWirksam * 10 * anteil, e.mu);
               for (const r of Object.keys(w)) b.direkt[r] += w[r];
