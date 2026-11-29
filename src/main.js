@@ -1338,6 +1338,7 @@ function zeigeLeiste() {
     const reihe = reihen.find((r) => r.ids.includes(einheitVon(o)?.id));
     $('leiste-titel').textContent = `${reihe ? `LR${reihe.nr} · ` : ''}${o.typ === 'rhm' ? o.name : `${o.name} · ${zahl(o.masse, 0)} kg`}`;
     $('pad').classList.remove('nur-laengs');
+    $('pad').hidden = false;
     $('leiste-knoepfe').classList.add('vier');
     const band = bandPalette(zustand.objekte, ergebnis.lage, o);
     if (o.typ === 'fuell') $('leiste-knoepfe').innerHTML = (istLueckenfueller(o) ? knopf('anwand', '⇧', 'An Wand') + knopf('mitte', '⇹', 'Mitte') : '')
@@ -1354,7 +1355,11 @@ function zeigeLeiste() {
       : g.art === 'bucht' ? `Buchtlashing${mittel} · LC ${zahl(g.lc, 0)} daN` : `Zurrgurt · ${zahl(g.stf, 0)} daN`;
     $('pad').classList.add('nur-laengs');
     $('leiste-knoepfe').classList.remove('vier');
-    if (g.art === 'netz') $('leiste-knoepfe').innerHTML = knopf('netzgurt', '⇵', 'Gurt +') + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
+    $('pad').hidden = g.art === 'netzgurt';
+    $('leiste-knoepfe').classList.toggle('vier', g.art === 'netzgurt');
+    if (g.art === 'netzgurt') $('leiste-knoepfe').innerHTML = knopf('ng-oben-vor', '▲', 'Oben vor') + knopf('ng-unten-vor', '▲', 'Unten vor') + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('kopieren', '⧉', 'Kopieren')
+      + knopf('ng-oben-zur', '▼', 'Oben zurück') + knopf('ng-unten-zur', '▼', 'Unten zurück') + knopf('ng-auto', '↺', 'Auto', g.ankerX == null ? 'disabled' : '') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
+    else if (g.art === 'netz') $('leiste-knoepfe').innerHTML = knopf('netzgurt', '⇵', 'Gurt +') + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
     else $('leiste-knoepfe').innerHTML = knopf('bearbeiten', '✎', 'Bearbeiten') + (g.art === 'kopf' || g.art === 'direkt' || g.art === 'bucht' ? '' : knopf('kopieren', '⧉', 'Kopieren')) + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
   }
   $('leiste-status').textContent = status.text;
@@ -1454,6 +1459,18 @@ function fuehreAus(aktion) {
       auswahl = null;
     }
   } else if (g) {
+    if (aktion.startsWith('ng-') && g.art === 'netzgurt') {
+      // oberen Punkt (am Netzrand) bzw. unteren Punkt (Zurrpunkt) in 5-cm-Schritten verschieben, ohne Menü
+      const L = fahrzeug().laenge, info = ergebnis.gurte.find((i) => i.id === g.id);
+      const r = (v) => Math.round(Math.min(Math.max(v, -L / 2), L / 2) * 100) / 100;
+      if (aktion === 'ng-oben-vor') g.x = r(g.x + SCHRITT);
+      if (aktion === 'ng-oben-zur') g.x = r(g.x - SCHRITT);
+      if (aktion === 'ng-unten-vor') g.ankerX = r((g.ankerX ?? info?.ankerX ?? g.x) + SCHRITT);
+      if (aktion === 'ng-unten-zur') g.ankerX = r((g.ankerX ?? info?.ankerX ?? g.x) - SCHRITT);
+      if (aktion === 'ng-auto') delete g.ankerX;
+      aendere();
+      return;
+    }
     if (aktion === 'netzgurt' && g.art === 'netz') {
       // Gurtpaar am Netzrand: zuerst an die Ecken, dann dazwischen
       const x0 = g.x - g.l / 2 + 0.05, x1 = g.x + g.l / 2 - 0.05;
@@ -1817,7 +1834,7 @@ function setzeWert(name, v) {
     else if (name === 'ngx') g.x = Math.round((fahrzeug().laenge / 2 - v) * 100) / 100;
     else if (name === 'nga') {
       const x = fahrzeug().laenge / 2 - v;
-      g.ankerX = zurrpunkt().art === 'schiene' ? Math.round(x * 20) / 20 : naechsterZurrpunkt(fahrzeug().laenge, x);
+      g.ankerX = Math.round(x * 20) / 20;
       blattInhalt.querySelector('[data-netzanker-auto]')?.classList.remove('an');
       // angezeigten Wert auf den tatsächlichen Zurrpunkt setzen (Raster 0,5 m)
       const feld = blattInhalt.querySelector('.step[data-feld="nga"] input');
@@ -1998,13 +2015,12 @@ function oeffneNetzgurtBlatt() {
   const g = gewaehlterGurt();
   if (!g) return;
   const L = fahrzeug().laenge, info = ergebnis.gurte.find((i) => i.id === g.id);
-  const schiene = zurrpunkt().art === 'schiene';
   oeffneBlatt(`<h3 id="blatt-titel">Netzgurt (Paar)</h3><div class="lage" id="blatt-lage"></div>
     ${feld('Vorspannkraft S<sub>TF</sub> (vom Etikett)', stepper('stf', g.stf, { schritt: 50, min: 50, max: 2000, einheit: 'daN', nk: 0 }))}
     ${feld('Zurrkraft LC', stepper('lc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'lc'))}
     <div class="drei" style="grid-template-columns:1fr 1fr">
       ${feld('Oben am Netzrand (ab Stirnwand)', stepper('ngx', L / 2 - g.x, { schritt: 0.05, min: 0, max: L, einheit: 'm', nk: 2 }))}
-      ${feld('Unten am Zurrpunkt (ab Stirnwand)', stepper('nga', L / 2 - (info?.ankerX ?? g.x), { schritt: schiene ? 0.05 : 0.5, min: 0, max: L, einheit: 'm', nk: 2 }))}
+      ${feld('Unten am Zurrpunkt (ab Stirnwand)', stepper('nga', L / 2 - (info?.ankerX ?? g.x), { schritt: 0.05, min: 0, max: L, einheit: 'm', nk: 2 }))}
     </div>
     <div class="chips"><button type="button" data-netzanker-auto class="${g.ankerX == null ? 'an' : ''}">Zurrpunkt automatisch (Ecke schräg zur Mitte, sonst gerade)</button></div>
     <p class="werte">Liegt der Zurrpunkt längs versetzt zum oberen Punkt, zieht der Gurt schräg und hält zusätzlich längs (Direktzurrung mit LC). Gerade nach unten wirkt er nur als Niederzurrung (S<sub>TF</sub>). Nach Norm werden die Verfahren getrennt gerechnet.</p>
@@ -2201,7 +2217,7 @@ function brichZiehenAb() {
   if (!ziehen) return;
   for (const [id, p] of ziehen.positionen) { const a = objekt(id); if (a) { a.x = p.x; a.z = p.z; } }
   const g = ziehen.ziel.art === 'gurt' ? gurt(ziehen.ziel.id) : null;
-  if (g) { if (g.ankerX != null) g.ankerX = ziehen.gurtX; else if (g.art === 'kopf' || g.art === 'direkt') g.abstand = ziehen.gurtX; else g.x = ziehen.gurtX; }
+  if (g) { if (g.art === 'netzgurt') { if (ziehen.netzPunkt === 'unten') g.ankerX = ziehen.gurtX; else g.x = ziehen.gurtX; } else if (g.ankerX != null) g.ankerX = ziehen.gurtX; else if (g.art === 'kopf' || g.art === 'direkt') g.abstand = ziehen.gurtX; else g.x = ziehen.gurtX; }
   ziehen = null;
   steuerung().enabled = true;
   aktualisiere();
@@ -2222,7 +2238,18 @@ behaelter.addEventListener('pointerdown', (ev) => {
   if (ziel.art === 'objekt') ({ gruppe, wurzel } = bewegGruppe(zustand.objekte, ergebnis.lage, objekt(ziel.id)));
   const yEbene = fahrzeug().hoehe + (wurzel ? ergebnis.lage.get(wurzel.id).y : 0);
   const { punkt } = treffe(ev, yEbene);
-  ziehen = { ziel, wurzel, yEbene, start: punkt, bewegt: false, schonUeberschnitten: gruppe.length > 0 && !!ueberschneidung(zustand.objekte, new Set(gruppe.map((a) => a.id))), positionen: new Map(gruppe.map((a) => [a.id, { x: a.x, z: a.z }])), gurtX: ziel.art === 'gurt' ? (gurt(ziel.id).art === 'kopf' || gurt(ziel.id).art === 'direkt' ? gurt(ziel.id).ankerX ?? gurt(ziel.id).abstand : gurt(ziel.id).x) : 0 };
+  // Netzgurt: den Punkt ziehen, der näher am Finger ist (oben am Netzrand oder unten am Zurrpunkt)
+  let netzPunkt = null;
+  if (ziel.art === 'gurt' && gurt(ziel.id).art === 'netzgurt') {
+    const info = ergebnis.gurte.find((i) => i.id === ziel.id), H = fahrzeug().hoehe;
+    const r = renderer.domElement.getBoundingClientRect();
+    const bild = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(kamera()); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; };
+    const abstand = (p) => Math.hypot(p.x - ev.clientX, p.y - ev.clientY);
+    const oben = Math.min(...info.seiten.map((sd) => abstand(bild(info.x, H + info.yRand, sd.zR))));
+    const unten = Math.min(...info.seiten.map((sd) => abstand(bild(info.ankerX, H, sd.zA))));
+    netzPunkt = unten < oben ? 'unten' : 'oben';
+  }
+  ziehen = { ziel, wurzel, yEbene, start: punkt, bewegt: false, netzPunkt, schonUeberschnitten: gruppe.length > 0 && !!ueberschneidung(zustand.objekte, new Set(gruppe.map((a) => a.id))), positionen: new Map(gruppe.map((a) => [a.id, { x: a.x, z: a.z }])), gurtX: netzPunkt === 'unten' ? ergebnis.gurte.find((i) => i.id === ziel.id).ankerX : ziel.art === 'gurt' ? (gurt(ziel.id).art === 'kopf' || gurt(ziel.id).art === 'direkt' ? gurt(ziel.id).ankerX ?? gurt(ziel.id).abstand : gurt(ziel.id).x) : 0 };
   renderer.domElement.setPointerCapture(ev.pointerId);
 }, { capture: true });
 
@@ -2241,6 +2268,9 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   } else if (ziehen.ziel.art === 'gurt' && gurt(ziehen.ziel.id).art === 'kopf') {
     const g = gurt(ziehen.ziel.id);
     g.abstand = kopfAbstand(Math.round((ziehen.gurtX + dx * (g.seite === 'vorne' ? -1 : 1)) / RASTER) * RASTER);
+  } else if (ziehen.ziel.art === 'gurt' && ziehen.netzPunkt === 'unten') {
+    const L = fahrzeug().laenge;
+    gurt(ziehen.ziel.id).ankerX = Math.min(Math.max(Math.round((ziehen.gurtX + dx) / RASTER) * RASTER, -L / 2), L / 2);
   } else if (ziehen.ziel.art === 'gurt') {
     const L = fahrzeug().laenge;
     gurt(ziehen.ziel.id).x = Math.min(Math.max(Math.round((ziehen.gurtX + dx) / RASTER) * RASTER, -L / 2), L / 2);
