@@ -461,7 +461,7 @@ function baueGurt(g, info, gewaehlt) {
     ? info.weg.map(([z, y], i, w) => (y > 0 ? [z + (i <= w.length / 2 ? -e : e) * (Math.abs(z) < B / 2 ? 1 : 0), y + e] : [z, y]))
     : [[-B / 2, 0.02], [B / 2, 0.02]];
   const v = punkte.map(([z, y]) => new THREE.Vector3(g.x, H + y, z));
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(0xe8901a, { roughness: 0.5 });
+  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
   for (let i = 0; i < v.length - 1; i++) {
     const sichtbar = band(v[i], v[i + 1], material, ansicht === 'oben' ? 0.07 : 0.05);
     sichtbar.castShadow = true;
@@ -482,7 +482,7 @@ function baueKopf(g, info, gewaehlt) {
   const e = 0.03, richtung = info.richtung === 'rueckwaerts' ? -1 : 1, aussen = richtung * e;
   const v = [[info.ankerX, 0, -B / 2], [info.x + aussen, info.y, info.z0 - e], [info.x + aussen, info.y, info.z1 + e], [info.ankerX, 0, B / 2]]
     .map(([x, y, z]) => new THREE.Vector3(x, H + y, z));
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(0xe8901a, { roughness: 0.5 });
+  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
   for (let i = 0; i < v.length - 1; i++) {
     const sichtbar = band(v[i], v[i + 1], material, 0.012, ansicht === 'oben' ? 0.07 : 0.05);
     sichtbar.castShadow = true;
@@ -519,7 +519,7 @@ function baueDirekt(g, info, gewaehlt) {
   if (!info?.getroffen.length) return;
   const { hoehe: H } = fahrzeug();
   const p = new THREE.Vector3(info.p.x, H + info.p.y, info.p.z), a = new THREE.Vector3(info.a.x, H, info.a.z);
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(0xe8901a, { roughness: 0.5 });
+  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
   const sichtbar = band(p, a, material, 0.05, 0.012);
   sichtbar.castShadow = true;
   ladungGruppe.add(sichtbar);
@@ -553,7 +553,7 @@ function baueBucht(g, info, gewaehlt) {
   }
   const a = new THREE.Vector3(g.x, H, info.a.z);
   const v = [a, ...punkte.map(([z, y]) => new THREE.Vector3(g.x, H + y, z)), a];
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(0xe8901a, { roughness: 0.5 });
+  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
   for (let i = 0; i < v.length - 1; i++) {
     if (v[i].distanceTo(v[i + 1]) < 1e-4) continue;
     ladungGruppe.add(band(v[i], v[i + 1], material, 0.05, 0.012));
@@ -1291,9 +1291,10 @@ function zeigeLeiste() {
       + knopf('gurt', '⇵', 'Gurt +', o.typ === 'rhm' || o.typ === 'fuell' ? 'disabled' : '') + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('kopieren', '⧉', 'Kopieren') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
   } else {
     status = gurtStatus(g);
-    $('leiste-titel').textContent = g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]} · LC ${zahl(g.lc, 0)} daN`
-      : g.art === 'direkt' ? `${ZURRART[g.variante]} · LC ${zahl(g.lc, 0)} daN`
-      : g.art === 'bucht' ? `Buchtlashing · LC ${zahl(g.lc, 0)} daN` : `Zurrgurt · ${zahl(g.stf, 0)} daN`;
+    const mittel = zurrmittel(g) ? ` · ${zurrmittel(g).name}` : '';
+    $('leiste-titel').textContent = g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
+      : g.art === 'direkt' ? `${ZURRART[g.variante]}${mittel} · LC ${zahl(g.lc, 0)} daN`
+      : g.art === 'bucht' ? `Buchtlashing${mittel} · LC ${zahl(g.lc, 0)} daN` : `Zurrgurt · ${zahl(g.stf, 0)} daN`;
     $('pad').classList.add('nur-laengs');
     $('leiste-knoepfe').classList.remove('vier');
     $('leiste-knoepfe').innerHTML = knopf('bearbeiten', '✎', 'Bearbeiten') + (g.art === 'kopf' || g.art === 'direkt' || g.art === 'bucht' ? '' : knopf('kopieren', '⧉', 'Kopieren')) + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
@@ -1415,8 +1416,17 @@ function stepper(feld, wert, { schritt, min, max, einheit = '', nk = 2, platzhal
 const feld = (titel, inhalt) => `<div class="feld"><span>${titel}</span>${inhalt}</div>`;
 const fuss = (loeschen = true) => `<div class="fuss">${loeschen ? '<button type="button" class="gefahr" data-blatt="loeschen">Löschen</button>' : ''}<button type="button" data-blatt="fertig">Fertig</button></div>`;
 
-// Zurrmittel-Auswahl (Gurte, Zurrketten) für LC
-const lcChips = (g, feld) => `<div class="chips" style="margin-top:6px">${ZURRMITTEL_DIREKT.map((t) => `<button type="button" data-zm="${t.id}" data-feld="${feld}" class="${t.lc === g.lc ? 'an' : ''}">${t.name} · ${t.lc} daN</button>`).join('')}</div>`;
+// Farbe des Zurrmittels: Gurt orange, Kette metallisch, Rundschlinge/Hebeband nach WLL (EN 1492)
+const zurrmittel = (g) => { const t = ZURRMITTEL_DIREKT.find((x) => x.id === g.mittel); return t && t.lc === g.lc ? t : null; };
+function gurtMat(g) {
+  const t = zurrmittel(g);
+  if (t?.art === 'kette') return mat(t.farbe, { metalness: 0.7, roughness: 0.35 });
+  return mat(t?.farbe ?? 0xe8901a, { roughness: 0.5 });
+}
+
+// Zurrmittel-Auswahl (Gurte, Zurrketten, Anschlagmittel) für LC
+const lcChips = (g, feld) => `<div class="chips" style="margin-top:6px">${ZURRMITTEL_DIREKT.map((t) => `<button type="button" data-zm="${t.id}" data-feld="${feld}" class="${(zurrmittel(g) ? zurrmittel(g).id === t.id : t.lc === g.lc && t.id.startsWith('gurt')) ? 'an' : ''}">${t.farbe && t.art === 'anschlag' ? `<i class="punkt" style="background:${css(t.farbe)}"></i>` : ''}${t.name} · ${t.lc} daN</button>`).join('')}</div>
+  <p class="werte">Rundschlinge (Endlosschlinge) und Hebeband mit Schlaufen sind Anschlagmittel: als Zurrmittel LC = 2 × WLL. Farbe nach EN 1492.</p>`;
 
 // Alle Fugen unter dem Teil bis zur Ladefläche mit Reibbeiwert; die schwächste zählt (verbänderte nicht)
 function fugenListe(o) {
@@ -1755,7 +1765,7 @@ blattInhalt.addEventListener('click', (ev) => {
   } else if (el.dataset.zm && g) {
     // Zurrmittel für Direkt-/Kopf-/Buchtlashing: nur LC übernehmen
     const t = ZURRMITTEL_DIREKT.find((x) => x.id === el.dataset.zm);
-    if (el.dataset.feld === 'dlc') setzeDirekt(g, 'lc', t.lc); else g.lc = t.lc;
+    if (el.dataset.feld === 'dlc') { setzeDirekt(g, 'lc', t.lc); setzeDirekt(g, 'mittel', t.id); } else { g.lc = t.lc; g.mittel = t.id; }
     aendere();
     if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneDirektBlatt();
   } else if (el.dataset.gurttyp && g) {
