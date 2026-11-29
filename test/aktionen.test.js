@@ -124,3 +124,17 @@ test('RHM: Teile auf der Ladefläche ohne RHM, von der Stirnwand nach hinten', a
   const o = [palette('a', 2), palette('b', 5), matte('m', 5), palette('c', 0), kiste('k', 0)];
   assert.deepEqual(ohneRhm(o, stapeln(o)).map((x) => x.id), ['a', 'c']);
 });
+
+test('Beladene EPAL auf beladene EPAL abstellen: eine Stufe höher', async () => {
+  const { stufeSetzen } = await import('../src/aktionen.js');
+  const { ladeeinheiten } = await import('../src/modell.js');
+  const o = [palette('p1', 0), kiste('k1', 0, 0, { b: 0.8, h: 0.8 }), palette('p2', 0), kiste('k2', 0, 0, { b: 0.8, h: 0.8 })];
+  assert.equal(stufeSetzen(o, [o[2], o[3]], o[2]), 1);
+  const { einheiten, lage } = ladeeinheiten(o);
+  assert.equal(einheiten.length, 2);
+  assert.ok(Math.abs(lage.get('p2').y - 0.944) < 1e-9); // auf der Kiste darunter
+  // wieder auf freie Fläche: Stufe 0
+  o[2].x = o[3].x = 3;
+  assert.equal(stufeSetzen(o, [o[2], o[3]], o[2]), 0);
+  assert.equal(o[2].stufe, undefined);
+});

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { pruefe, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN } from './modell.js';
 import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel } from './daten.js';
 import { methoden } from './methoden.js';
-import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
+import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
 import { pruefeUebermass, GRENZEN } from './uebermass.js';
 import { pruefeAchslasten, lastverteilungsplan } from './achslast.js';
 import { MANOEVER, startzustand, schritt, auswertung } from './fahrt.js';
@@ -1194,7 +1194,7 @@ function zeigeErgebnis() {
       let text;
       const nummern = (ids) => ids.filter((i) => i !== e.id).map((i) => { const r = reihen.find((x) => x.ids.includes(i)); return r ? `LR${r.nr}` : null; }).filter(Boolean);
       if (d.formschluss) text = 'Formschluss';
-      else if (d.block) text = d.block.hat === 0 ? `ungesichert, auch im Block (${[...new Set(nummern(d.block.ids))].join(', ') || 'Nachbar'} nicht gesichert)` : `im Block mit ${[...new Set(nummern(d.block.ids))].join(', ') || 'Nachbar'}: ${zahl(d.block.auslastung * 100, 0)} % ausgelastet`;
+      else if (d.block) text = d.block.hat === 0 ? `ungesichert, auch im Block (${[...new Set(nummern(d.block.ids))].join(', ') || 'Nachbar'} nicht gesichert)` : `im Block mit ${[...new Set(nummern(d.block.ids))].join(', ') || 'Nachbar'} (${d.block.methode === 'direkt' ? 'Direktzurren' : 'Niederzurren'}): ${zahl(d.block.auslastung * 100, 0)} % ausgelastet`;
       else if (d.brauch === 0) text = 'hält durch Reibung';
       else if (d.hat === 0) text = d.rollt ? 'rollt, ungesichert' : 'ungesichert';
       else text = `${{ kopf: 'Kopfschlinge ', direkt: 'Direktzurren ', bucht: 'Buchtlashing ' }[d.methode] ?? ''}${zahl(d.auslastung * 100, 0)} % ausgelastet`;
@@ -1261,7 +1261,11 @@ $('pad').addEventListener('click', (ev) => {
   if (!schub) return;
   const [quer, laengs] = schub.split(',').map(Number);
   const o = gewaehltesObjekt(), g = gewaehlterGurt();
-  if (o) verschiebe(zustand.objekte, ergebnis.lage, o, laengs * SCHRITT, quer * SCHRITT, fahrzeug());
+  if (o) {
+    verschiebe(zustand.objekte, ergebnis.lage, o, laengs * SCHRITT, quer * SCHRITT, fahrzeug());
+    const { gruppe, wurzel } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
+    stufeSetzen(zustand.objekte, gruppe, wurzel);
+  }
   if (g?.art === 'kopf') g.abstand = kopfAbstand(g.abstand + laengs * SCHRITT * (g.seite === 'vorne' ? -1 : 1));
   else if (g?.art === 'bucht') g.x = Math.round(Math.min(Math.max(g.x + laengs * SCHRITT, -fahrzeug().laenge / 2), fahrzeug().laenge / 2) * 1000) / 1000;
   else if (g?.art === 'direkt' && g.ankerX != null) g.ankerX = naechsterZurrpunkt(fahrzeug().laenge, g.ankerX + laengs * 0.5);
@@ -1932,6 +1936,7 @@ function zeigerHoch(ev) {
   aktiveZeiger.delete(ev.pointerId);
   if (ziehen) {
     const bewegt = ziehen.bewegt;
+    if (bewegt && ziehen.wurzel) stufeSetzen(zustand.objekte, [...ziehen.positionen.keys()].map(objekt).filter(Boolean), ziehen.wurzel);
     ziehen = null;
     steuerung().enabled = true;
     if (bewegt) aendere();

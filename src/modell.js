@@ -15,6 +15,7 @@ import { G, BEIWERTE_STRASSE, SICHERHEIT_NIEDERZURREN, K_FAKTOR } from './berech
 export const RICHTUNGEN = ['vorwaerts', 'rueckwaerts', 'seitlich'];
 export const STIRNWAND_KRAFT_N = 50000; // 5000 daN, Stirnwand nach EN 12642 Code L (Obergrenze)
 const ABSTAND_FORMSCHLUSS = 0.03; // bis 3 cm Lücke gilt noch als formschlüssig
+export const MIN_ANLAGE = 0.5; // Formschluss/Block: Anlage über mindestens die halbe Breite des schmaleren Teils
 
 // Reibbeiwerte μ (Richtwerte) je Material der Ladung und Untergrund
 export const REIBWERTE = {
@@ -47,7 +48,8 @@ const ueberlappt = (a, b, eps = 1e-6) => a.x0 < b.x1 - eps && b.x0 < a.x1 - eps 
  */
 export function stapeln(objekte) {
   const lage = new Map();
-  const reihenfolge = objekte.map((o, i) => [o, i]).sort((a, b) => RANG[a[0].typ] - RANG[b[0].typ] || a[1] - b[1]);
+  // Stufe: abgestellte Lage im Stapel (z. B. beladene EPAL auf beladener EPAL); innerhalb einer Stufe RHM, EPAL, Ladung
+  const reihenfolge = objekte.map((o, i) => [o, i]).sort((a, b) => (a[0].stufe ?? 0) - (b[0].stufe ?? 0) || RANG[a[0].typ] - RANG[b[0].typ] || a[1] - b[1]);
   const platziert = [];
   for (const [o] of reihenfolge) {
     let y = 0, traeger = null;
@@ -75,30 +77,59 @@ export function fugenReibung(o, traeger) {
 /** Fasst Stapel zu Ladeeinheiten zusammen. Einheiten ohne Ladegut (leere Palette) entfallen. */
 export function ladeeinheiten(objekte) {
   const lage = stapeln(objekte);
+  const traeger = (o) => lage.get(o.id).traeger;
   const kinder = new Map(objekte.map((o) => [o.id, []]));
-  for (const o of objekte) { const t = lage.get(o.id).traeger; if (t) kinder.get(t.id).push(o); }
-  const wurzeln = objekte.filter((o) => o.typ !== 'rhm' && (!lage.get(o.id).traeger || lage.get(o.id).traeger.typ === 'rhm'));
+  for (const o of objekte) { const t = traeger(o); if (t) kinder.get(t.id).push(o); }
+  // verbänderte EPAL: alles darüber ist fest mit ihr verbunden
+  const fest = (o) => { for (let t = traeger(o); t; t = traeger(t)) if (t.typ === 'palette' && t.verbaendert && !t.hochkant) return true; return false; };
+  // Was trägt das Teil (RHM überspringen)?
+  const unterlageVon = (o) => { let t = traeger(o); while (t && t.typ === 'rhm') t = traeger(t); return t; };
+  // Eigene Einheit beginnt auf der Fläche – und bei gestapelter Ladung auf jeder Lage, die nicht verbändert ist
+  // (Ladung auf Ladung, EPAL auf Ladung, EPAL auf EPAL). Ladung auf ihrer eigenen EPAL gehört zu deren Einheit.
+  const istWurzel = (o) => {
+    if (o.typ === 'rhm' || o.typ === 'fuell') return false;
+    const t = unterlageVon(o);
+    if (!t) return true;
+    if (fest(o)) return false;
+    return t.typ === 'ladung' || (t.typ === 'palette' && o.typ === 'palette');
+  };
+  const wurzeln = objekte.filter(istWurzel);
+  const einheitVon = new Map();
   const einheiten = [];
   for (const w of wurzeln) {
     const mitglieder = [];
-    const sammle = (o) => { mitglieder.push(o); for (const k of kinder.get(o.id)) sammle(k); };
+    const sammle = (o) => { mitglieder.push(o); for (const k of kinder.get(o.id)) if (!istWurzel(k)) sammle(k); };
     sammle(w);
     // leere liegende Paletten sind selbst Ladung (Leergut); hochkant stehende sind Lastverteiler/Füllmittel
     if (!mitglieder.some((o) => o.typ === 'ladung') && (w.typ !== 'palette' || w.hochkant)) continue;
     const masse = mitglieder.reduce((s, o) => s + o.masse, 0);
-    // verbänderte EPAL: Ladung und Palette sind fest verbunden, die Fugen darüber zählen nicht
-    const fest = (o) => { for (let t = lage.get(o.id).traeger; t; t = lage.get(t.id).traeger) if (t.typ === 'palette' && t.verbaendert && !t.hochkant) return true; return false; };
-    const mu = Math.min(...mitglieder.filter((o) => !fest(o)).map((o) => fugenReibung(o, lage.get(o.id).traeger)));
+    const mu = Math.min(...mitglieder.filter((o) => !fest(o)).map((o) => fugenReibung(o, traeger(o))));
     const verbaendert = mitglieder.some((o) => o.typ === 'palette' && o.verbaendert && !o.hochkant && mitglieder.some((m) => m.typ === 'ladung' && fest(m)));
     const fs = mitglieder.map(fussabdruck);
     const f = { x0: Math.min(...fs.map((a) => a.x0)), x1: Math.max(...fs.map((a) => a.x1)), z0: Math.min(...fs.map((a) => a.z0)), z1: Math.max(...fs.map((a) => a.z1)) };
+    const y0 = lage.get(w.id).y;
     const hoehe = Math.max(...mitglieder.map((o) => lage.get(o.id).y + o.h));
     const schwerpunkt = mitglieder.reduce((s, o) => s + o.masse * (lage.get(o.id).y + o.h / 2), 0) / masse;
     const basis = fussabdruck(w);
     // liegende Rohre ohne Keile rollen quer zu ihrer Achse
     const rund = mitglieder.filter((o) => o.form === 'rohr');
     const rollt = rund.length && !rund.every((o) => o.keile) ? (rund[0].drehung === 90 ? ['vorwaerts', 'rueckwaerts'] : ['seitlich']) : [];
-    einheiten.push({ id: w.id, mitglieder, masse, mu, f, basis, hoehe, schwerpunkt, rhm: lage.get(w.id).traeger?.typ === 'rhm', rollt, rund: rund.length > 0, verbaendert });
+    const e = { id: w.id, mitglieder, masse, mu, f, basis, y0, hoehe, schwerpunkt, rhm: traeger(w)?.typ === 'rhm', rollt, rund: rund.length > 0, verbaendert, unten: null, oben: [] };
+    for (const m of mitglieder) einheitVon.set(m.id, e);
+    einheiten.push(e);
+  }
+  // Stapel: welche Einheit liegt auf welcher; Masse und Schwerpunkt mit allem, was darauf liegt
+  for (const e of einheiten) {
+    const t = unterlageVon(e.mitglieder[0]);
+    const u = t && einheitVon.get(t.id);
+    if (u && u !== e) { e.unten = u; u.oben.push(e); }
+  }
+  const gesamt = (e) => [e, ...e.oben.flatMap(gesamt)];
+  for (const e of einheiten) {
+    const alle = gesamt(e);
+    e.masseGesamt = alle.reduce((s, x) => s + x.masse, 0);
+    e.schwerpunktGesamt = alle.reduce((s, x) => s + x.masse * x.schwerpunkt, 0) / e.masseGesamt;
+    e.hoeheGesamt = Math.max(...alle.map((x) => x.hoehe));
   }
   return { einheiten, lage };
 }
@@ -164,7 +195,8 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
   const L = flaeche.laenge / 2, B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
   const hinten = g.seite !== 'vorne';
   let x = hinten ? einheit.f.x0 : einheit.f.x1;
-  let z0 = einheit.f.z0, z1 = einheit.f.z1, hoeheFlaeche = einheit.hoehe;
+  const y0 = einheit.y0 ?? 0;
+  let z0 = einheit.f.z0, z1 = einheit.f.z1, hoeheFlaeche = einheit.hoehe - y0;
   let lastverteiler = null;
   for (const v of verteiler) {
     const fv = fussabdruck(v);
@@ -177,7 +209,7 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
       break;
     }
   }
-  const y = hoeheFlaeche / 2; // Schlinge etwa auf halber Höhe der Fläche
+  const y = y0 + hoeheFlaeche / 2; // Schlinge etwa auf halber Höhe der Fläche
   const ankerX = Math.min(Math.max(hinten ? x + g.abstand : x - g.abstand, -L), L);
   const dx = Math.max(Math.abs(ankerX - x), 0.01);
   const schenkel = [[z0, -B], [z1, B]].map(([zEcke, zAnker]) => {
@@ -206,7 +238,7 @@ export function direktLage(g, einheit, flaeche) {
   const L = flaeche.laenge / 2, B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
   const vorne = g.ecke[0] === 'v', links = g.ecke[1] === 'l';
   const f = einheit.f;
-  const p = { x: vorne ? f.x1 : f.x0, y: Math.min(g.anschlag ?? 0.3, einheit.hoehe), z: links ? f.z0 : f.z1 };
+  const p = { x: vorne ? f.x1 : f.x0, y: Math.min((einheit.y0 ?? 0) + (g.anschlag ?? 0.3), einheit.hoehe), z: links ? f.z0 : f.z1 };
   // frei gespannt: fester Zurrpunkt am Rahmen (ankerX, ankerSeite); sonst `abstand` von der Ecke auf derselben Seite
   const a = g.ankerX != null
     ? { x: Math.min(Math.max(g.ankerX, -L), L), y: 0, z: (g.ankerSeite ?? g.ecke[1]) === 'l' ? -B : B }
@@ -227,8 +259,9 @@ export function buchtLage(g, einheit, flaeche) {
   const B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN, links = g.seite === 'l';
   const f = einheit.f, zc = (f.z0 + f.z1) / 2;
   const a = { x: g.x, y: 0, z: links ? -B : B };
-  const oben = { x: g.x, y: einheit.hoehe * 0.85, z: links ? f.z0 : f.z1 };
-  const unten = { x: g.x, y: 0.02, z: zc };
+  const y0 = einheit.y0 ?? 0;
+  const oben = { x: g.x, y: y0 + (einheit.hoehe - y0) * 0.85, z: links ? f.z0 : f.z1 };
+  const unten = { x: g.x, y: y0 + 0.02, z: zc };
   const richtung = (p) => { const v = { x: a.x - p.x, y: a.y - p.y, z: a.z - p.z }; const n = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / n, y: v.y / n, z: v.z / n }; };
   const dOben = richtung(oben), dUnten = richtung(unten);
   return { a, oben, unten, dOben, dUnten, z0: f.z0, z1: f.z1, hoehe: einheit.hoehe, winkel: (Math.asin(Math.min(1, -dOben.y)) * 180) / Math.PI };
@@ -412,7 +445,10 @@ export function pruefe({ objekte, gurte, flaeche }) {
     const info = { id: g.id, winkel: gl.winkel, getroffen: gl.getroffen.map((e) => e.id), hoehe: gl.hoehe ?? 0, z0: gl.z0, z1: gl.z1, weg: gl.weg };
     if (!gl.getroffen.length) return mangel(g, info, 'Gurt liegt auf keiner Ladung.');
     const weg = gl.weg.map(([z, y]) => ({ x: g.x, y, z }));
-    const hindernis = durch(weg, new Set(gl.getroffen.flatMap((e) => e.mitglieder.map((m) => m.id))));
+    // Der Gurt drückt die berührte Einheit und alles darunter im Stapel auf die Fläche
+    const darunter = (e) => (e.unten ? [e.unten, ...darunter(e.unten)] : []);
+    const gedrueckt = [...new Set(gl.getroffen.flatMap((e) => [e, ...darunter(e)]))];
+    const hindernis = durch(weg, new Set(gedrueckt.flatMap((e) => e.mitglieder.map((m) => m.id))));
     if (hindernis) return mangel(g, info, `Gurt läuft durch ${hindernis.name}.`);
     if (g.stf > g.lc / 2) hinweise.push({ art: 'gurt', id: g.id, text: `S_TF ${g.stf} daN ist mehr als 0,5 · LC; gerechnet wird mit ${g.lc / 2} daN.` });
     // Die Vorspannkraft wirkt an beiden Zurrpunkten; sie darf die zulässige Zugkraft des Zurrpunkts nicht übersteigen
@@ -424,12 +460,14 @@ export function pruefe({ objekte, gurte, flaeche }) {
     if (rechenkraftDaN(g) > info.punkt.zul + 1e-9) return mangel(g, info, `Vorspannkraft ${rechenkraftDaN(g)} daN ist mehr, als der Zurrpunkt hält (${Math.round(info.punkt.zul)} daN).`);
     const ft = rechenkraftDaN(g) * 10; // N
     const k = g.zweiRatschen ? K_FAKTOR.zweiSpannelemente : K_FAKTOR.einSpannelement;
-    for (const e of gl.getroffen) {
-      const b = beitrag.get(e.id);
+    for (const oben of gl.getroffen) {
       const anteil = 1 / gl.getroffen.length;
-      b.reib += k * e.mu * gl.sinAlpha * ft * anteil;
-      b.kipp += ft * (e.basis.lz) * gl.sinAlpha * anteil;
-      b.gurte.push(g.id);
+      for (const e of [oben, ...darunter(oben)]) {
+        const b = beitrag.get(e.id);
+        b.reib += k * e.mu * gl.sinAlpha * ft * anteil;
+        b.kipp += ft * (e.basis.lz) * gl.sinAlpha * anteil;
+        if (!b.gurte.includes(g.id)) b.gurte.push(g.id);
+      }
     }
     return info;
   });
@@ -470,9 +508,18 @@ export function pruefe({ objekte, gurte, flaeche }) {
   // Jedes Glied merkt sich, an welchem Anschlag (Stirnwand oder Sperrbalken) es am Ende hängt.
   const staupolster = objekte.filter((o) => o.art === 'staupolster');
   const sperrbalken = objekte.filter((o) => o.art === 'sperrbalken');
-  const glieder = [...einheiten.map((e) => ({ id: e.id, f: e.f })), ...verteiler.map((v) => ({ id: v.id, f: fussabdruck(v) })), ...staupolster.map((v) => ({ id: v.id, f: fussabdruck(v) }))];
+  const hoch = (o) => ({ y0: lage.get(o.id)?.y ?? 0, y1: (lage.get(o.id)?.y ?? 0) + o.h });
+  const glieder = [
+    ...einheiten.map((e) => ({ id: e.id, f: { ...e.f, y0: e.y0, y1: e.hoehe } })),
+    ...[...verteiler, ...staupolster].map((v) => ({ id: v.id, f: { ...fussabdruck(v), ...hoch(v) } })),
+  ];
   const luecke = (d) => d >= -0.01 && d <= ABSTAND_FORMSCHLUSS;
-  const quer = (a, b) => a.z0 < b.z1 && b.z0 < a.z1;
+  // Anlage: mindestens die halbe Breite des schmaleren Teils und auf gleicher Höhe (eine Ecke reicht nicht)
+  const quer = (a, b) => {
+    const anlage = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
+    const hoehe = a.y0 == null || b.y0 == null ? 1 : Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return anlage >= MIN_ANLAGE * Math.min(a.z1 - a.z0, b.z1 - b.z0) - 1e-9 && hoehe > 0.05;
+  };
   const kette = (nachVorne) => {
     const anschlag = new Map();
     let weiter = true;
@@ -503,19 +550,26 @@ export function pruefe({ objekte, gurte, flaeche }) {
       // Rollen: keine Reibung, Niederzurren hält nicht
       const rollt = e.rollt.includes(r);
       const mu = rollt ? 0 : e.mu, reib = rollt ? 0 : b.reib;
-      const brauch = Math.max(0, (c - mu * cz) * e.masse * G * SICHERHEIT_NIEDERZURREN[r]);
-      const anschlag = r === 'vorwaerts' ? vorne.get(e.id) : r === 'rueckwaerts' ? hinten.get(e.id) : null;
+      // Masse: die Einheit und alles, was im Stapel auf ihr liegt (geht durch ihre Fuge)
+      const M = e.masseGesamt;
+      const brauch = Math.max(0, (c - mu * cz) * M * G * SICHERHEIT_NIEDERZURREN[r]);
+      const anschlagVon = (id) => (r === 'vorwaerts' ? vorne.get(id) : r === 'rueckwaerts' ? hinten.get(id) : null);
+      const anschlag = anschlagVon(e.id);
       const formschluss = !!anschlag;
-      const last = Math.max(0, (c - mu * cz) * e.masse * G);
+      // Last auf Stirnwand/Sperrbalken; liegt die Einheit auf einer, die am selben Anschlag steht, ist sie dort schon gezählt
+      const schonGezaehlt = e.unten && anschlagVon(e.unten.id) === anschlag;
+      const last = schonGezaehlt ? 0 : Math.max(0, (c - mu * cz) * M * G);
       if (anschlag === 'stirnwand') stirnwandLast += last;
       else if (anschlag) balkenLast.set(anschlag, (balkenLast.get(anschlag) ?? 0) + last);
-      const d = { brauch, hat: reib, formschluss, rollt, methode: 'nieder', ok: formschluss || brauch <= reib + 1e-6, auslastung: brauch === 0 ? 0 : reib > 0 ? brauch / reib : Infinity };
       // Direktzurren (Kopfschlinge, Diagonal-, Schrägzurren): μ mit f_μ abgemindert, gerechnet mit LC.
-      // Direktzurrungen werden addiert, mit Niederzurren nicht; es zählt das günstigere Verfahren.
+      // Nach EN 12195-1 wird jedes Verfahren für sich gerechnet: Direktzurrungen untereinander addiert,
+      // aber nie mit Niederzurren. Es zählt das Verfahren, das allein reicht (bzw. das günstigere).
       // Seitlich zählt die schwächere der beiden Seiten.
       const direkt = r === 'seitlich' ? Math.min(b.direkt.rechts, b.direkt.links) : b.direkt[r];
+      const brauchDirekt = Math.max(0, (c - mu * F_MU_DIREKT * cz) * M * G);
+      const verfahren = { nieder: { brauch, hat: reib }, direkt: { brauch: brauchDirekt, hat: direkt } };
+      const d = { brauch, hat: reib, formschluss, rollt, methode: 'nieder', verfahren, ok: formschluss || brauch <= reib + 1e-6, auslastung: brauch === 0 ? 0 : reib > 0 ? brauch / reib : Infinity };
       if (direkt > 0 && !formschluss && brauch > 0) {
-        const brauchDirekt = Math.max(0, (c - mu * F_MU_DIREKT * cz) * e.masse * G);
         const k = brauchDirekt / direkt;
         const quellen = b.quellen[r];
         const methode = quellen.size === 1 && quellen.has('kopf') ? 'kopf' : quellen.size === 1 && quellen.has('bucht') ? 'bucht' : 'direkt';
@@ -525,11 +579,13 @@ export function pruefe({ objekte, gurte, flaeche }) {
     }
     // Kippen quer: Gurte halten über die Breite; längs halten Quergurte nicht
     const w = e.basis.lz, l = e.basis.lx;
-    const kippBrauch = e.masse * G * (BEIWERTE_STRASSE.seitlichKippen.c * e.schwerpunkt - w / 2);
+    // Kippen um die Unterkante der Einheit, mit allem, was darauf liegt
+    const hS = e.schwerpunktGesamt - e.y0, mK = e.masseGesamt;
+    const kippBrauch = mK * G * (BEIWERTE_STRASSE.seitlichKippen.c * hS - w / 2);
     // nach vorne hält der Formschluss auch gegen Kippen
     // Direktzurrungen halten über ihre Momente um die Kippkante; seitlich zählt die schwächere Seite
     const kippHat = Math.max(b.kipp, Math.min(b.moment.rechts, b.moment.links));
-    const kippLaengs = (c) => e.masse * G * (c * e.schwerpunkt - l / 2);
+    const kippLaengs = (c) => mK * G * (c * hS - l / 2);
     const vorKipp = kippLaengs(BEIWERTE_STRASSE.vorwaerts.c), rueckKipp = kippLaengs(BEIWERTE_STRASSE.rueckwaerts.c);
     const kippen = {
       seitlich: { ok: kippBrauch <= kippHat + 1e-6, brauch: Math.max(0, kippBrauch), hat: kippHat },
@@ -563,10 +619,19 @@ export function pruefe({ objekte, gurte, flaeche }) {
       if (block.length < 2) continue;
       // erreicht der Block einen Anschlag (Formschluss), hält er
       if (block.some((x) => x.richtungen[r].formschluss)) { Object.assign(d, { block: { ids: block.map((x) => x.id), auslastung: 0, hat: 1, brauch: 0 }, ok: true }); continue; }
-      const brauch = block.reduce((s2, x) => s2 + x.richtungen[r].brauch, 0);
-      const hat = block.reduce((s2, x) => s2 + (x.richtungen[r].hat || 0), 0);
-      const auslastung = brauch === 0 ? 0 : hat > 0 ? brauch / hat : Infinity;
-      Object.assign(d, { block: { ids: block.map((x) => x.id), auslastung, hat, brauch }, ok: auslastung <= 1 + 1e-9 });
+      // nach Norm kein Mischen: der ganze Block wird entweder mit Niederzurren oder mit Direktzurren gerechnet.
+      // Einheiten, die auf einer anderen Block-Einheit liegen, stecken schon in deren Masse.
+      const imBlock = new Set(block.map((x) => x.id));
+      const liegtAuf = (x) => { for (let u = x.einheit.unten; u; u = u.unten) if (imBlock.has(u.id)) return true; return false; };
+      const zaehlt = block.filter((x) => !liegtAuf(x));
+      let best = null;
+      for (const m of ['nieder', 'direkt']) {
+        const brauch = zaehlt.reduce((s2, x) => s2 + x.richtungen[r].verfahren[m].brauch, 0);
+        const hat = zaehlt.reduce((s2, x) => s2 + (x.richtungen[r].verfahren[m].hat || 0), 0);
+        const auslastung = brauch === 0 ? 0 : hat > 0 ? brauch / hat : Infinity;
+        if (!best || auslastung < best.auslastung) best = { methode: m, brauch, hat, auslastung };
+      }
+      Object.assign(d, { block: { ids: block.map((x) => x.id), ...best }, ok: best.auslastung <= 1 + 1e-9 });
     }
   }
   for (const e of ergebnisse) e.ok = RICHTUNGEN.every((r) => e.richtungen[r].ok) && e.kippen.seitlich.ok && e.kippen.laengs.ok;
@@ -593,7 +658,8 @@ export function pruefe({ objekte, gurte, flaeche }) {
   if (stirnwandLast > STIRNWAND_KRAFT_N) hinweise.push({ art: 'stirnwand', text: `Last auf die Stirnwand ${Math.round(stirnwandLast / 10)} daN, zulässig sind höchstens 5000 daN.` });
   for (let i = 0; i < einheiten.length; i++) {
     for (let j = i + 1; j < einheiten.length; j++) {
-      if (ueberlappt(einheiten[i].basis, einheiten[j].basis)) hinweise.push({ art: 'kollision', ids: [einheiten[i].id, einheiten[j].id], text: 'Zwei Ladeeinheiten überschneiden sich.' });
+      const a = einheiten[i], b = einheiten[j];
+      if (Math.min(a.hoehe, b.hoehe) - Math.max(a.y0, b.y0) > 0.02 && ueberlappt(a.basis, b.basis)) hinweise.push({ art: 'kollision', ids: [einheiten[i].id, einheiten[j].id], text: 'Zwei Ladeeinheiten überschneiden sich.' });
     }
   }
 

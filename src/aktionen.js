@@ -2,7 +2,7 @@
 // Unterlage (Palette/RHM) wechseln, Abstände und Platz für neue Gurte.
 // Ohne Browser, damit sie mit `npm test` geprüft werden können.
 
-import { fussabdruck } from './modell.js';
+import { fussabdruck, stapeln } from './modell.js';
 import { HILFSMITTEL } from './daten.js';
 
 const traeger = (lage, o) => lage.get(o.id)?.traeger ?? null;
@@ -207,4 +207,23 @@ export function stapelPlatz(plaetze, objekte, lage, maxHoehe) {
     if (y + oben.h <= maxHoehe + 1e-9) return { platz: { ...p, x: oben.x, z: oben.z, drehung: oben.drehung }, y };
   }
   return null;
+}
+
+/**
+ * Nach dem Abstellen einer Gruppe: Stufe im Stapel bestimmen. Kommt eine EPAL auf Ladung, liegt sie eine
+ * Stufe höher (sonst würde sie unter die Ladung sortiert). Auf der Fläche oder auf leerer EPAL: gleiche Stufe.
+ */
+export function stufeSetzen(objekte, gruppe, wurzel) {
+  const ids = new Set(gruppe.map((a) => a.id));
+  const andere = objekte.filter((o) => !ids.has(o.id));
+  const lage = stapeln(andere);
+  const drin = (f) => wurzel.x > f.x0 && wurzel.x < f.x1 && wurzel.z > f.z0 && wurzel.z < f.z1;
+  const unter = andere.filter((o) => o.typ !== 'rhm' && o.typ !== 'fuell' && !o.hochkant && drin(fussabdruck(o)));
+  let stufe = 0;
+  if (unter.length) {
+    const oben = unter.reduce((a, b) => ((lage.get(b.id).y + b.h) > (lage.get(a.id).y + a.h) ? b : a));
+    stufe = (oben.stufe ?? 0) + (wurzel.typ === 'palette' && oben.typ === 'ladung' ? 1 : 0);
+  }
+  for (const a of gruppe) { if (stufe) a.stufe = stufe; else delete a.stufe; }
+  return stufe;
 }
