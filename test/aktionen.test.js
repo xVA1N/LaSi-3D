@@ -138,3 +138,23 @@ test('Beladene EPAL auf beladene EPAL abstellen: eine Stufe höher', async () =>
   assert.equal(stufeSetzen(o, [o[2], o[3]], o[2]), 0);
   assert.equal(o[2].stufe, undefined);
 });
+
+test('Unterlage: RHM zwischen Ladung und EPAL, RHM oben und unten', async () => {
+  const { pruefe } = await import('../src/modell.js');
+  const flaeche = { laenge: 13.6, breite: 2.48 };
+  const o = [kiste('k', 0, 0, { material: 'kunststoff', b: 0.8 })];
+  setzeUnterlage(o, stapeln(o), o[0], 'matte-palette', id);
+  let lage = stapeln(o);
+  assert.equal(unterlage(o, lage, o[0]).art, 'matte-palette');
+  assert.equal(lage.get('k').y, 0.152); // 0,144 EPAL + 0,008 RHM
+  assert.equal(lage.get('k').traeger.typ, 'rhm');
+  // Kiste auf RHM (0,6), EPAL auf Fläche (Holz 0,45): es zählt 0,45
+  assert.equal(pruefe({ objekte: o, gurte: [], flaeche }).ergebnisse[0].einheit.mu, 0.45);
+  setzeUnterlage(o, lage, o[0], 'matte-palette-matte', id);
+  lage = stapeln(o);
+  assert.equal(unterlage(o, lage, o[0]).art, 'matte-palette-matte');
+  assert.equal(pruefe({ objekte: o, gurte: [], flaeche }).ergebnisse[0].einheit.mu, 0.6);
+  setzeUnterlage(o, lage, o[0], 'palette-matte', id);
+  assert.equal(unterlage(o, stapeln(o), o[0]).art, 'palette-matte');
+  assert.equal(pruefe({ objekte: o, gurte: [], flaeche }).ergebnisse[0].einheit.mu, 0.2); // Kunststoff auf EPAL
+});

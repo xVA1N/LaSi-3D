@@ -253,3 +253,7 @@ li.pflicht { color: #b26a00; }
 .bild .oese { fill: none; stroke: currentColor; stroke-width: 3; }
 .bild line.zug { stroke: currentColor; stroke-width: 3; } .dunkel-spitze { fill: currentColor; }
 .icons button:disabled { opacity: .4; }
+.fugen { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.fugen td { padding: 4px 0; border-bottom: 1px solid var(--rand); }
+.fugen td:last-child { text-align: right; font-weight: 600; }
+.fugen tr.schwach td { color: var(--schlecht); font-weight: 700; }

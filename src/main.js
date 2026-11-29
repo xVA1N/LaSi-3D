@@ -1361,6 +1361,27 @@ function stepper(feld, wert, { schritt, min, max, einheit = '', nk = 2, platzhal
 const feld = (titel, inhalt) => `<div class="feld"><span>${titel}</span>${inhalt}</div>`;
 const fuss = (loeschen = true) => `<div class="fuss">${loeschen ? '<button type="button" class="gefahr" data-blatt="loeschen">Löschen</button>' : ''}<button type="button" data-blatt="fertig">Fertig</button></div>`;
 
+// Alle Fugen unter dem Teil bis zur Ladefläche mit Reibbeiwert; die schwächste zählt (verbänderte nicht)
+function fugenListe(o) {
+  const lage = ergebnis.lage, tr = (a) => lage.get(a.id)?.traeger ?? null;
+  const name = (a) => (a === o ? (o.typ === 'ladung' ? o.name.split(/[ ,]/)[0] : o.name) : a.typ === 'rhm' ? 'RHM' : a.typ === 'palette' ? 'EPAL' : a.name.split(/[ ,]/)[0]);
+  const verbaendertUnter = (a) => { for (let t = tr(a); t; t = tr(t)) if (t.typ === 'palette' && t.verbaendert && !t.hochkant) return true; return false; };
+  // RHM ist keine eigene Fuge: es liegt in der Fuge zwischen den beiden Teilen
+  const fugen = [];
+  for (let a = o.typ === 'rhm' ? null : o; a; ) {
+    let t = tr(a), rhm = null;
+    while (t && t.typ === 'rhm') { rhm = t; t = tr(t); }
+    fugen.push({ text: `${name(a)} auf ${t ? name(t) : 'Ladefläche'}${rhm ? ', mit RHM' : ''}`, mu: rhm ? fugenReibung(a, rhm) : fugenReibung(a, t), fest: verbaendertUnter(a) });
+    if (!t || t.typ === 'ladung') break;
+    a = t;
+  }
+  const zaehlen = fugen.filter((f) => !f.fest);
+  const min = Math.min(...zaehlen.map((f) => f.mu));
+  const unterschied = zaehlen.some((f) => f.mu !== min);
+  return `<table class="fugen">${fugen.map((f) => `<tr class="${!f.fest && unterschied && f.mu === min ? 'schwach' : ''}"><td>${esc(f.text)}</td><td>${f.fest ? 'verbändert' : `μ ${zahl(f.mu)}`}</td></tr>`).join('')}</table>
+    ${zaehlen.length > 1 ? `<p class="werte">Es zählt die schwächste Fuge: μ = ${zahl(min)}.</p>` : ''}`;
+}
+
 function oeffneObjektBlatt() {
   const o = gewaehltesObjekt();
   if (!o) return;
@@ -1387,11 +1408,11 @@ function oeffneObjektBlatt() {
   if (o.typ !== 'rhm' && o.typ !== 'fuell' && !o.hochkant) {
     const u = unterlage(zustand.objekte, ergebnis.lage, o);
     const wahl = o.typ === 'ladung'
-      ? [['flaeche', 'Ladefläche'], ['palette', 'EPAL'], ['matte', 'RHM'], ['palette-matte', 'EPAL + RHM']]
+      ? [['flaeche', 'Ladefläche'], ['matte', 'RHM'], ['palette', 'EPAL'], ['palette-matte', 'EPAL, RHM darunter'], ['matte-palette', 'RHM auf EPAL'], ['matte-palette-matte', 'RHM · EPAL · RHM']]
       : [['flaeche', 'Ladefläche'], ['matte', 'RHM']];
     const gesperrt = u.geteilt || u.art === 'ladung';
     const notiz = u.geteilt ? '<p class="werte">Steht mit anderer Ladung auf derselben Unterlage; dort bearbeiten.</p>' : u.art === 'ladung' ? '<p class="werte">Steht auf anderer Ladung.</p>' : '';
-    stehtAuf = feld(`Steht auf <span class="werte">· μ = ${zahl(fugenReibung(o, ergebnis.lage.get(o.id).traeger))}</span>`, `<div class="chips">${wahl.map(([k, t]) => `<button type="button" data-unterlage="${k}" class="${u.art === k ? 'an' : ''}" ${gesperrt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${notiz}`);
+    stehtAuf = feld('Unterlage (von oben nach unten)', `<div class="chips">${wahl.map(([k, t]) => `<button type="button" data-unterlage="${k}" class="${u.art === k ? 'an' : ''}" ${gesperrt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${notiz}${fugenListe(o)}`);
   }
   let mehr = '';
   if (o.art === 'sperrbalken') mehr = feld('Zulässige Kraft LC', stepper('lc', o.lc ?? 800, { schritt: 50, min: 100, max: 5000, einheit: 'daN', nk: 0 })) + '<p class="werte">Steht auf dem Etikett bzw. in der Herstellerangabe. Der Balken sitzt in den Seitenschienen über die ganze Breite.</p>';
