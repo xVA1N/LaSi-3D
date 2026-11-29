@@ -103,9 +103,13 @@ export function unterlage(objekte, lage, o) {
   const t = traeger(lage, oben);
   return { art: t?.typ === 'ladung' ? 'ladung' : art(kette), kette, geteilt: false };
 }
+// Unterlage von oben nach unten: 'flaeche' | 'matte' | 'palette' | 'palette-matte' (RHM unter der EPAL)
+// | 'matte-palette' (RHM zwischen Ladung und EPAL) | 'matte-palette-matte' (RHM oben und unten)
 function art(kette) {
-  const p = kette.some((a) => a.typ === 'palette'), m = kette.some((a) => a.typ === 'rhm');
-  return p && m ? 'palette-matte' : p ? 'palette' : m ? 'matte' : 'flaeche';
+  const i = kette.findIndex((a) => a.typ === 'palette');
+  if (i < 0) return kette.some((a) => a.typ === 'rhm') ? 'matte' : 'flaeche';
+  const oben = kette.slice(0, i).some((a) => a.typ === 'rhm'), unten = kette.slice(i + 1).some((a) => a.typ === 'rhm');
+  return `${oben ? 'matte-' : ''}palette${unten ? '-matte' : ''}`;
 }
 
 /**
@@ -118,13 +122,14 @@ export function setzeUnterlage(objekte, lage, o, neueArt, neueId) {
   for (const a of jetzt.kette) objekte.splice(objekte.indexOf(a), 1);
   const vorlage = (a) => HILFSMITTEL.find((h) => h.art === a);
   let oben = o;
-  if (neueArt.includes('palette') && o.typ === 'ladung') {
+  const mitPalette = neueArt.includes('palette') && o.typ === 'ladung';
+  const rhm = (mehr) => ({ ...vorlage('rhm'), id: neueId('o'), l: oben.l, b: oben.b, x: o.x, z: o.z, drehung: oben.drehung, mu: 0, ...mehr });
+  if (mitPalette) {
     oben = { ...vorlage('europalette'), id: neueId('o'), x: o.x, z: o.z, drehung: o.drehung, mu: 0 };
     objekte.push(oben);
-  }
-  if (neueArt.includes('matte')) {
-    objekte.push({ ...vorlage('rhm'), id: neueId('o'), l: oben.l, b: oben.b, x: o.x, z: o.z, drehung: oben.drehung, mu: 0 });
-  }
+    if (neueArt.startsWith('matte-')) objekte.push(rhm({ oben: true })); // zwischen Ladung und EPAL
+    if (neueArt.endsWith('-matte')) objekte.push(rhm());               // unter der EPAL
+  } else if (neueArt.includes('matte')) objekte.push(rhm());
   return true;
 }
 

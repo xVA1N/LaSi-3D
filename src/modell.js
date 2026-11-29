@@ -49,11 +49,13 @@ const ueberlappt = (a, b, eps = 1e-6) => a.x0 < b.x1 - eps && b.x0 < a.x1 - eps 
 export function stapeln(objekte) {
   const lage = new Map();
   // Stufe: abgestellte Lage im Stapel (z. B. beladene EPAL auf beladener EPAL); innerhalb einer Stufe RHM, EPAL, Ladung
-  const reihenfolge = objekte.map((o, i) => [o, i]).sort((a, b) => (a[0].stufe ?? 0) - (b[0].stufe ?? 0) || RANG[a[0].typ] - RANG[b[0].typ] || a[1] - b[1]);
+  // RHM mit `oben` liegt zwischen EPAL und Ladung (auf der Palette)
+  const rang = (o) => (o.typ === 'rhm' && o.oben ? 1.5 : RANG[o.typ]);
+  const reihenfolge = objekte.map((o, i) => [o, i]).sort((a, b) => (a[0].stufe ?? 0) - (b[0].stufe ?? 0) || rang(a[0]) - rang(b[0]) || a[1] - b[1]);
   const platziert = [];
   for (const [o] of reihenfolge) {
     let y = 0, traeger = null;
-    if (o.typ !== 'rhm' && o.typ !== 'fuell') {
+    if ((o.typ !== 'rhm' || o.oben) && o.typ !== 'fuell') {
       for (const s of platziert) {
         const top = lage.get(s.id).y + s.h;
         if (!s.hochkant && s.typ !== 'fuell' && enthaelt(fussabdruck(s), o.x, o.z) && top > y - 1e-9) { y = top; traeger = s; }
@@ -68,7 +70,7 @@ export function stapeln(objekte) {
 /** Reibbeiwert der Fuge unter einem Objekt */
 export function fugenReibung(o, traeger) {
   if (o.mu > 0) return o.mu; // von Hand festgelegt
-  if (traeger?.typ === 'rhm') return MU_RHM;
+  if (traeger?.typ === 'rhm' || o.typ === 'rhm') return MU_RHM; // RHM wirkt auf beiden Seiten
   if (traeger?.typ === 'ladung') return MU_LADUNG_AUF_LADUNG;
   const werte = REIBWERTE[o.material] ?? REIBWERTE.holz;
   return traeger?.typ === 'palette' ? werte.holz : werte.boden;
