@@ -274,7 +274,7 @@ welt.add(ladungGruppe);
 const objektGruppen = new Map(); // Objekt-ID → gezeichnete Gruppe (für die Fahrt-Simulation)
 let anklickbar = [];
 
-const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0, klemmbalken: 0xc9b14a, kantholz: 0xb08452, kartons: 0xc9a46b, saecke: 0xe3dcc6, bigbag: 0xf1f1ec, schnittholz: 0xdcb478, betonplatte: 0xa7a9a6, maschine: 0x3b7d4a, kabeltrommel: 0xb5864f };
+const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0, klemmbalken: 0xc9b14a, kantholz: 0xb08452, kartons: 0xc9a46b, saecke: 0xe3dcc6, bigbag: 0xf1f1ec, schnittholz: 0xdcb478, betonplatte: 0xa7a9a6, maschine: 0x3b7d4a, kabeltrommel: 0xb5864f, papierrolle_liegend: 0xe6dcc3, holzkeile: 0x7a5a36 };
 const css = (farbe) => `#${farbe.toString(16).padStart(6, '0')}`;
 
 // Europalette liegend (dx × dz, 144 mm hoch): 5 Deckbretter und 3 Bodenbretter längs der 1,2-m-Seite,
@@ -331,18 +331,32 @@ function baueObjekt(o, y, status, gewaehlt, deckNachMinus = false) {
     g.add(kasten(0.06, 0.08, b - 0.04, metall, 0, y, 0));
     for (const s of [-1, 1]) g.add(kasten(0.1, 0.16, 0.03, mat(0x3a4148, { metalness: 0.5 }), 0, y, s * (b / 2 - 0.015)));
     g.add(kasten(0.06, 0.012, b - 0.04, mat(0x0, { transparent: true, opacity: 0.12, depthWrite: false }), 0, 0.006, 0)); // Schatten-/Greiffläche
-  } else if (o.art === 'kabeltrommel') {
-    // Kabeltrommel liegend: zwei Holzscheiben, dazwischen das aufgewickelte Kabel; rollt wie ein Rohr
+  } else if (o.art === 'papierrolle_liegend' || o.art === 'kabeltrommel') {
     const r = b / 2, yc = h - r, achse = (geo) => geo.rotateZ(Math.PI / 2);
-    for (const s of [-1, 1]) {
+    if (o.art === 'papierrolle_liegend') {
+      // liegende Papierrolle: geschlossener Wickel mit Hülse
+      const rolle = new THREE.Mesh(achse(new THREE.CylinderGeometry(r, r, l, 40)), mat(FARBEN.papierrolle_liegend, { roughness: 0.85 }));
+      rolle.position.y = yc;
+      rolle.castShadow = rolle.receiveShadow = true;
+      g.add(rolle);
+      for (const s of [-1, 1]) {
+        const huelse = new THREE.Mesh(new THREE.CircleGeometry(r * 0.12, 24).rotateY(s * Math.PI / 2), mat(0x6b5a44, { side: THREE.DoubleSide }));
+        huelse.position.set(s * (l / 2 + 0.002), yc, 0);
+        g.add(huelse);
+      }
+    }
+    // Kabeltrommel liegend: zwei Holzscheiben, dazwischen das aufgewickelte Kabel; rollt wie ein Rohr
+    for (const s of o.art === 'kabeltrommel' ? [-1, 1] : []) {
       const scheibe = new THREE.Mesh(achse(new THREE.CylinderGeometry(r, r, 0.06, 40)), mat(FARBEN.kabeltrommel, { roughness: 0.8 }));
       scheibe.position.set(s * (l / 2 - 0.03), yc, 0);
       scheibe.castShadow = true;
       g.add(scheibe);
     }
-    const kabel = new THREE.Mesh(achse(new THREE.CylinderGeometry(r * 0.78, r * 0.78, l - 0.12, 32)), mat(0x24282c, { roughness: 0.6 }));
-    kabel.position.y = yc;
-    g.add(kabel);
+    if (o.art === 'kabeltrommel') {
+      const kabel = new THREE.Mesh(achse(new THREE.CylinderGeometry(r * 0.78, r * 0.78, l - 0.12, 32)), mat(0x24282c, { roughness: 0.6 }));
+      kabel.position.y = yc;
+      g.add(kabel);
+    }
     if (o.keile) {
       const keil = mat(0x7a5a36);
       for (const x of [-l / 2 + 0.03, l / 2 - 0.03]) for (const s of [-1, 1]) {
@@ -1441,7 +1455,7 @@ function oeffneObjektBlatt() {
   if (o.typ !== 'rhm') masse = feld('Masse', stepper('masse', o.masse, { schritt: o.masse >= 500 ? 50 : 10, min: 1, max: 40000, einheit: 'kg', nk: 0 }));
   const masze = o.form === 'rohr'
     ? feld('Maße in m (Länge · Durchmesser)', `<div class="drei" style="grid-template-columns:1fr 1fr">${stepper('l', o.l, { ...m, schritt: 0.5, max: 18 })}${stepper('rohrd', o.b, m)}</div>`)
-      + feld('Lagerung', `<div class="chips"><button type="button" data-keile class="${o.keile ? 'an' : ''}">auf Kanthölzern mit Keilen</button></div><p class="werte">${o.keile ? 'Keile verhindern das Rollen.' : 'Ohne Keile rollt das Rohr quer zu seiner Achse: dann hält nur Formschluss oder eine Zurrung, z. B. Buchtlashing.'}</p>`)
+      + feld('Lagerung', `<div class="chips"><button type="button" data-keile class="${o.keile ? 'an' : ''}">auf Kanthölzern mit Keilen</button></div><p class="werte">${o.keile ? 'Keile verhindern das Rollen.' : 'Ohne Keile rollt die Rolle quer zu ihrer Achse: dann hält nur Formschluss oder eine Zurrung, z. B. Buchtlashing.'}</p>`)
     : o.hochkant || istBalken(o) ? '' : zyl
     ? feld('Maße in m (Durchmesser · Höhe)', `<div class="drei" style="grid-template-columns:1fr 1fr">${stepper('durchmesser', o.l, m)}${stepper('h', o.h, m)}</div>`)
     : o.typ === 'rhm'
@@ -1803,6 +1817,7 @@ blattInhalt.addEventListener('click', (ev) => {
     const art = el.dataset.hilfsmittel;
     if (art === 'europalette') $('palette-neu').click();
     else if (art === 'rhm') $('rhm-neu').click();
+    else if (art === 'holzkeile') setzeKeile();
     else neuesFuellmittel(art);
   } else if (el.dataset.ladegut) {
     schliesseBlatt();
@@ -1834,6 +1849,21 @@ function oeffneHilfsmittel() {
     <p class="werte">${sel && sel.typ !== 'rhm' && sel.typ !== 'fuell' ? 'Staupolster und Sperrbalken kommen direkt hinter die ausgewählte Ladung.' : 'Tipp: erst Ladung antippen, dann kommen Staupolster und Sperrbalken direkt dahinter.'}</p>
     ${fuss(false)}`);
 }
+// Holzkeile unter liegende Rollen: unter die ausgewählte, sonst unter alle ohne Keile
+function setzeKeile() {
+  const sel = gewaehltesObjekt();
+  const rollen = zustand.objekte.filter((o) => o.form === 'rohr' && !o.keile);
+  const ziele = sel?.form === 'rohr' ? [sel] : sel ? [] : rollen;
+  if (!ziele.length) {
+    oeffneBlatt(`<h3 id="blatt-titel">Holzkeile</h3><p class="werte">${sel?.form === 'zylinder'
+      ? 'Eine stehende Rolle oder ein Fass rollt nicht weg – Keile wirken nur gegen Rollen. Stehende Rollen sichern: RHM darunter, Niederzurren oder Kopfschlinge, Lücken mit Staupolster oder Kantholz füllen.'
+      : 'Keile gehören unter liegende Rollen (Rohr, Kabeltrommel, Papierrolle liegend). Erst so eine Rolle antippen.'}</p>${fuss(false)}`);
+    return;
+  }
+  for (const o of ziele) { o.keile = true; o.h = o.b + 0.1; }
+  aendere();
+}
+
 // Füllmittel direkt hinter die ausgewählte Ladung setzen, sonst an eine freie Stelle
 function neuesFuellmittel(art) {
   const v = HILFSMITTEL.find((h) => h.art === art);

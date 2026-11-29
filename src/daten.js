@@ -41,6 +41,7 @@ export const LADEGUT = [
   { art: 'schnittholz', name: 'Schnittholz, Paket', form: 'quader', material: 'holz', masse: 1800, l: 4.0, b: 1.2, h: 0.8 },
   { art: 'betonplatte', name: 'Betonfertigteil, Platte', form: 'quader', material: 'stein', masse: 1500, l: 2.0, b: 1.0, h: 0.3 },
   { art: 'maschine', name: 'Maschine auf Holzkufen', form: 'quader', material: 'holz', masse: 2500, l: 1.6, b: 1.0, h: 1.6 },
+  { art: 'papierrolle_liegend', name: 'Papierrolle, liegend', form: 'rohr', material: 'papier', masse: 1500, l: 1.4, b: 1.2, h: 1.2 },
   { art: 'kabeltrommel', name: 'Kabeltrommel, liegend', form: 'rohr', material: 'holz', masse: 1200, l: 0.9, b: 1.4, h: 1.4 },
 ];
 
@@ -51,6 +52,8 @@ export const HILFSMITTEL = [
   { art: 'staupolster', typ: 'fuell', name: 'Staupolster', form: 'quader', material: 'papier', masse: 2, l: 0.2, b: 1.2, h: 1.2, info: 'füllt Lücken bis etwa 30 cm, gibt Formschluss weiter' },
   { art: 'sperrbalken', typ: 'fuell', name: 'Sperrbalken', form: 'quader', material: 'stahl', masse: 9, l: 0.08, b: 2.48, h: 0.08, lc: 800, info: 'quer in der Seitenschiene, hält vor- oder rückwärts bis LC 800 daN' },
   { art: 'klemmbalken', typ: 'fuell', name: 'Klemmbalken', form: 'quader', material: 'stahl', masse: 6, l: 0.08, b: 2.48, h: 0.08, lc: 400, info: 'zwischen die Seitenwände geklemmt, hält bis LC 400 daN (Etikett)' },
+  // Holzkeile sind kein eigenes Teil: sie kommen unter eine liegende Rolle und verhindern das Rollen
+  { art: 'holzkeile', typ: 'zubehoer', name: 'Holzkeile', info: 'unter liegende Rollen (Rohr, Kabeltrommel, Papierrolle liegend): verhindern das Wegrollen' },
   { art: 'kantholz', typ: 'fuell', name: 'Kantholz (Füllholz)', form: 'quader', material: 'holz', masse: 8, l: 0.1, b: 1.2, h: 0.1, info: 'am Boden zwischen Ladung, gibt Formschluss weiter' },
 ];
 
