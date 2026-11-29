@@ -245,8 +245,14 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
   // Schlaufe im oberen Bereich der Fläche (Standard 3/4 der Höhe), einstellbar über g.hoehe (Anteil 0,1–0,95)
   const anteil = Math.min(Math.max(g.hoehe ?? 0.75, 0.1), 0.95);
   const y = y0 + hoeheFlaeche * anteil;
+  // Die Endlosschlaufe läuft ein Stück an den Seiten entlang; dort (Treffpunkt xJ) greifen die Spanngurte an.
+  // Gemessen ab der Ladung (nicht ab einem Lastverteiler), höchstens ein Drittel der Länge.
+  const um = Math.min(0.35, (einheit.f.x1 - einheit.f.x0) / 3);
+  const xJ = hinten ? kante + um : kante - um;
   const ankerX = Math.min(Math.max(hinten ? x + g.abstand : x - g.abstand, -L), L);
-  const dx = Math.max(Math.abs(ankerX - x), 0.01);
+  // Der Zurrpunkt muss in Zugrichtung hinter dem Treffpunkt liegen, sonst zieht der Gurt falsch herum
+  const richtigHerum = hinten ? ankerX > xJ + 0.05 : ankerX < xJ - 0.05;
+  const dx = Math.max(Math.abs(ankerX - xJ), 0.01);
   const schenkel = [[z0, -B], [z1, B]].map(([zEcke, zAnker]) => {
     const dz = Math.abs(zAnker - zEcke);
     const horizontal = Math.hypot(dx, dz);
@@ -256,7 +262,7 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
   const faktor = (mu) => schenkel.reduce((s, k) => s + Math.cos(k.alpha) * Math.cos(k.beta) + mu * F_MU_DIREKT * Math.sin(k.alpha), 0);
   const grad = (r) => (r * 180) / Math.PI;
   return {
-    x, y, oben: y0 + hoeheFlaeche, flaecheHoehe: hoeheFlaeche, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
+    x, y, oben: y0 + hoeheFlaeche, ringOben: einheit.hoehe, xJ, richtigHerum, flaecheHoehe: hoeheFlaeche, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
     richtung: hinten ? 'rueckwaerts' : 'vorwaerts',
     winkel: grad((schenkel[0].alpha + schenkel[1].alpha) / 2),
     beta: grad((schenkel[0].beta + schenkel[1].beta) / 2),
@@ -418,8 +424,12 @@ export function pruefe({ objekte, gurte, flaeche }) {
       const k = kopfLage(g, stirn, verteiler, flaeche);
       const info = { id: g.id, art: 'kopf', getroffen: reihe.map((x) => x.id), ...k, faktor: undefined };
       const Bz = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
-      const weg = [{ x: k.ankerX, y: 0, z: -Bz }, { x: k.x, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z1 }, { x: k.ankerX, y: 0, z: Bz }];
-      const hindernis = durch(weg, new Set([...reihe.flatMap((x) => x.mitglieder.map((m) => m.id)), ...k.lastverteilerAlle.map((v) => v.id)]));
+      // Weg: Spanngurt – Treffpunkt – um die Stirnfläche – Treffpunkt – Spanngurt, dazu der Ring über die Oberseite
+      const weg = [{ x: k.ankerX, y: 0, z: -Bz }, { x: k.xJ, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z1 }, { x: k.xJ, y: k.y, z: k.z1 }, { x: k.ankerX, y: 0, z: Bz }];
+      const ring = [{ x: k.xJ, y: k.y, z: k.z0 }, { x: k.xJ, y: k.ringOben, z: k.z0 }, { x: k.xJ, y: k.ringOben, z: k.z1 }, { x: k.xJ, y: k.y, z: k.z1 }];
+      if (!k.richtigHerum) return mangel(g, info, 'Zurrpunkt liegt nicht hinter dem Angriffspunkt der Schlaufe: Zurrpunkte weiter entfernt wählen.');
+      if (reihe.some((x) => x.oben.length)) return mangel(g, info, 'Auf der Ladung liegt weitere Ladung: die Schlaufe kann nicht über die Oberseite. Kopfschlinge an der oberen Lage anlegen oder den Stapel verbändern.');
+      const hindernis = durch(weg, new Set([...reihe.flatMap((x) => x.mitglieder.map((m) => m.id)), ...k.lastverteilerAlle.map((v) => v.id)])) || durch(ring, new Set([...reihe.flatMap((x) => x.mitglieder.map((m) => m.id)), ...k.lastverteilerAlle.map((v) => v.id)]));
       if (hindernis) return mangel(g, info, `Kopfschlinge läuft durch ${hindernis.name}.`);
       // Die Schlinge braucht Platz vor bzw. hinter der Fläche, bei jeder Einheit der Reihe
       const raum = reihe.map((x) => freiraum(objekte, lage, x, flaeche, g.seite === 'vorne' ? 'vorne' : 'hinten')).sort((a, b) => a.abstand - b.abstand)[0];

@@ -482,15 +482,16 @@ function baueKopflashing(g, info, gewaehlt) {
   const { hoehe: H } = fahrzeug();
   const B = fahrzeug().breite + 2 * ZURRPUNKT_AUSSEN;
   const r = info.richtung === 'rueckwaerts' ? -1 : 1, e = 0.012;
-  const yS = H + info.y, oben = H + (info.oben ?? info.y * 2) + e;
-  const xF = info.x + r * e, um = Math.min(0.35, 0.3 + 0.05), xJ = info.x - r * um; // Treffpunkt an den Seiten
+  // Geometrie wie in der Rechnung: Treffpunkt xJ an den Seiten, Ring über die Oberkante der Ladung
+  const yS = H + info.y, oben = H + (info.ringOben ?? info.oben ?? info.y * 2) + e;
+  const xF = info.x + r * e, xJ = info.xJ ?? info.x - r * 0.35, um = Math.abs(xF - xJ);
   const z0 = info.z0 - e, z1 = info.z1 + e;
   const farbe = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
   const breit = 0.07, dick = 0.014;
   const ring = [
     kasten(dick, breit, z1 - z0, farbe, xF, yS, (z0 + z1) / 2),          // waagerecht über die Stirnfläche
-    kasten(um + e, breit, dick, farbe, (xF + xJ) / 2, yS, z0),             // an der linken Seite entlang
-    kasten(um + e, breit, dick, farbe, (xF + xJ) / 2, yS, z1),             // an der rechten Seite entlang
+    kasten(um, breit, dick, farbe, (xF + xJ) / 2, yS, z0),                 // an der linken Seite entlang
+    kasten(um, breit, dick, farbe, (xF + xJ) / 2, yS, z1),                 // an der rechten Seite entlang
   ];
   if (oben - yS > 0.05) {
     ring.push(kasten(breit, oben - yS, dick, farbe, xJ, (oben + yS) / 2, z0)); // links senkrecht nach oben

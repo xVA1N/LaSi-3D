@@ -107,8 +107,9 @@ test('Kopfschlinge hinten sichert rückwärts (Direktzurren, μ · 0,75)', () =>
   assert.equal(d.methode, 'kopf');
   // Bedarf: (0,5 − 0,45 · 0,75) · 1200 · 9,81 = 1912,95 N
   assert.ok(Math.abs(d.brauch - 1912.95) < 0.01);
-  // Geometrie: Schlinge auf 0,75 m Höhe (3/4 der Kiste), Ecken bei z = ±0,5, Anker 1 m davor am Rahmen (z = ±1,305)
-  const horizontal = Math.hypot(1, 0.805), a = Math.atan2(0.75, horizontal), b = Math.atan2(0.805, 1);
+  // Geometrie: Schlaufe auf 0,75 m Höhe (3/4 der Kiste), Spanngurte greifen 0,35 m hinter der Stirnfläche an
+  // (Treffpunkt bei x = −0,25), Anker 1 m vor der Stirnfläche am Rahmen (x = 0,4, z = ±1,305)
+  const horizontal = Math.hypot(0.65, 0.805), a = Math.atan2(0.75, horizontal), b = Math.atan2(0.805, 0.65);
   const erwartet = 2 * 25000 * (Math.cos(a) * Math.cos(b) + 0.45 * 0.75 * Math.sin(a));
   assert.ok(Math.abs(d.hat - erwartet) < 0.01);
   assert.equal(r.ergebnisse[0].richtungen.vorwaerts.ok, false); // hinten hält nicht nach vorne
@@ -481,4 +482,13 @@ test('Stirnwand EN 12642 Code L: 40 % der Nutzlast, höchstens 5000 daN', async 
   const { stirnwandKraft } = await import('../src/modell.js');
   assert.equal(stirnwandKraft(24000), 50000);
   assert.ok(Math.abs(stirnwandKraft(3300) - 0.4 * 3300 * 9.81) < 1e-6); // ≈ 1295 daN
+});
+
+test('Kopflashing: falsch herum gespannt und Ladung obendrauf sind mangelhaft', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const kiste = (id, mehr = {}) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 500, l: 1.2, b: 1.0, h: 1, x: 0, z: 0, drehung: 0, ...mehr });
+  const g = { id: 'g', art: 'kopf', ziel: 'k', seite: 'hinten', abstand: 0.2, lc: 2500, stf: 500 };
+  assert.match(p({ objekte: [kiste('k')], gurte: [g], flaeche }).gurte[0].mangel, /Zurrpunkt liegt nicht hinter/);
+  const oben = p({ objekte: [kiste('k'), kiste('o')], gurte: [{ ...g, abstand: 1.5 }], flaeche });
+  assert.match(oben.gurte[0].mangel, /weitere Ladung/);
 });
