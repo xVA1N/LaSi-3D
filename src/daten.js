@@ -63,19 +63,29 @@ export const BALKEN = ['sperrbalken', 'klemmbalken'];
 export const istLueckenfueller = (o) => LUECKENFUELLER.includes(o.art);
 export const istBalken = (o) => BALKEN.includes(o.art);
 
-// Zurrmittel für Direktzurren (LC in daN): Gurte und Zurrketten Güteklasse 8 nach EN 12195-3
+// Zurrmittel für Direktzurren (LC in daN): Gurte, Zurrketten Güteklasse 8 (EN 12195-3) und Anschlagmittel als
+// Zurrmittel: Rundschlinge (Endlosschlinge) und Hebeband mit Schlaufen nach EN 1492 mit LC = 2 × WLL.
+// Farbe der Rundschlingen/Hebebänder nach EN 1492: 1 t violett, 2 t grün, 3 t gelb, 4 t grau, 5 t rot
 export const ZURRMITTEL_DIREKT = [
   { id: 'gurt25', name: 'Gurt 50 mm', lc: 2500 },
   { id: 'gurt50', name: 'Gurt 75 mm', lc: 5000 },
-  { id: 'kette8', name: 'Kette 8 mm', lc: 4000 },
-  { id: 'kette10', name: 'Kette 10 mm', lc: 6300 },
-  { id: 'kette13', name: 'Kette 13 mm', lc: 10000 },
+  { id: 'endlos', name: 'Endlos-Zurrgurt', lc: 2500, info: 'einteilig, als Schlaufe um die Ladung' },
+  { id: 'rund1', name: 'Rundschlinge 1 t', lc: 2000, farbe: 0x7b3fa0, art: 'anschlag' },
+  { id: 'rund2', name: 'Rundschlinge 2 t', lc: 4000, farbe: 0x2e8a3e, art: 'anschlag' },
+  { id: 'rund3', name: 'Rundschlinge 3 t', lc: 6000, farbe: 0xe0c020, art: 'anschlag' },
+  { id: 'rund5', name: 'Rundschlinge 5 t', lc: 10000, farbe: 0xc62828, art: 'anschlag' },
+  { id: 'flach2', name: 'Hebeband 2 t (Schlaufen)', lc: 4000, farbe: 0x2e8a3e, art: 'anschlag', flach: true },
+  { id: 'flach3', name: 'Hebeband 3 t (Schlaufen)', lc: 6000, farbe: 0xe0c020, art: 'anschlag', flach: true },
+  { id: 'kette8', name: 'Kette 8 mm', lc: 4000, farbe: 0x8a949c, art: 'kette' },
+  { id: 'kette10', name: 'Kette 10 mm', lc: 6300, farbe: 0x8a949c, art: 'kette' },
+  { id: 'kette13', name: 'Kette 13 mm', lc: 10000, farbe: 0x8a949c, art: 'kette' },
 ];
 
 export const GURTTYPEN = [
   { id: 'standard', name: 'Zurrgurt, Standardratsche', stf: 250, lc: 2500 },
   { id: 'langhebel', name: 'Zurrgurt, Langhebelratsche', stf: 500, lc: 2500 },
   { id: 'zug', name: 'Zurrgurt, Zugratsche', stf: 750, lc: 2500 },
+  { id: 'endlos', name: 'Endlos-Zurrgurt, einteilig', stf: 300, lc: 2500 },
 ];
 
 export const MATERIALIEN = { holz: 'Holz', stahl: 'Stahl', kunststoff: 'Kunststoff', papier: 'Papier', stein: 'Stein/Folie' };

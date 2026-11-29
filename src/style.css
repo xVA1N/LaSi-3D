@@ -257,3 +257,5 @@ li.pflicht { color: #b26a00; }
 .fugen td { padding: 4px 0; border-bottom: 1px solid var(--rand); }
 .fugen td:last-child { text-align: right; font-weight: 600; }
 .fugen tr.schwach td { color: var(--schlecht); font-weight: 700; }
+.chips .punkt { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.drei > .feld:has(.chips) { grid-column: 1 / -1; }
