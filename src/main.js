@@ -629,7 +629,7 @@ function zeichne() {
   for (const g of zustand.gurte) {
     const info = ergebnis.gurte.find((i) => i.id === g.id), gew = auswahl?.art === 'gurt' && auswahl.id === g.id;
     const vorher = ladungGruppe.children.length;
-    if (g.art === 'netz') baueNetz(g, info, gew); else if (g.art === 'kopf') baueKopf(g, info, gew); else if (g.art === 'direkt') baueDirekt(g, info, gew); else if (g.art === 'bucht') baueBucht(g, info, gew); else baueGurt(g, info, gew);
+    if (g.art === 'netz') baueNetz(g, info, gew); else if (g.art === 'netzgurt') baueNetzgurt(g, info, gew); else if (g.art === 'kopf') baueKopf(g, info, gew); else if (g.art === 'direkt') baueDirekt(g, info, gew); else if (g.art === 'bucht') baueBucht(g, info, gew); else baueGurt(g, info, gew);
     for (const k of ladungGruppe.children.slice(vorher)) k.userData.gurt = g.id; // Teile des Gurts merken
   }
   if (anzeige.reihen) baueReihen();
@@ -1092,7 +1092,7 @@ renderer.setAnimationLoop(() => {
 // ---------- Rechnen und Anzeigen ----------
 let geplant = false;
 function aktualisiere() {
-  zustand.gurte = zustand.gurte.filter((g) => !g.ziel || objekt(g.ziel));
+  zustand.gurte = zustand.gurte.filter((g) => (!g.ziel || objekt(g.ziel)) && (g.art !== 'netzgurt' || zustand.gurte.some((n) => n.id === g.netz)));
   for (const o of zustand.objekte) if (istBalken(o)) Object.assign(o, { z: 0, b: fahrzeug().breite, drehung: 0 });
   ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
   achs = pruefeAchslasten({ objekte: zustand.objekte, fahrzeug: fahrzeug() });
@@ -1170,9 +1170,14 @@ function gurtStatus(g) {
 }
 function gurtStatusText(g) {
   const info = ergebnis.gurte.find((i) => i.id === g.id);
+  if (g.art === 'netzgurt') {
+    if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
+    const n = gurt(g.netz), ecke = n && (Math.abs(g.x - (n.x - n.l / 2)) < 0.1 || Math.abs(g.x - (n.x + n.l / 2)) < 0.1);
+    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · am Netzrand links und rechts${ecke ? ' (Ecke)' : ''} · ${zahl(fahrzeug().laenge / 2 - g.x, 2)} m ab Stirnwand` };
+  }
   if (g.art === 'netz') {
     if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
-    const darueber = ergebnis.gurte.filter((i) => i.netz === g.id && !i.mangel).length;
+    const darueber = ergebnis.gurte.filter((i) => (i.netz === g.id || zustand.gurte.find((k) => k.id === i.id)?.netz === g.id) && !i.mangel).length;
     return darueber ? { ok: true, text: `✓ deckt ${info.getroffen.length} Einheiten · ${darueber} ${darueber === 1 ? 'Gurt' : 'Gurte'} über dem Netz` } : { ok: false, text: `deckt ${info.getroffen.length} Einheiten · noch keine Gurte darüber („Gurt +“)` };
   }
   if (info?.mangel) return { ok: false, text: `✗ Zurrmittel mangelhaft: ${info.mangel}` };
@@ -1344,7 +1349,7 @@ function zeigeLeiste() {
   } else {
     status = gurtStatus(g);
     const mittel = zurrmittel(g) ? ` · ${zurrmittel(g).name}` : '';
-    $('leiste-titel').textContent = g.art === 'netz' ? `LaSi-Netz · ${zahl(g.l, 2)} × ${zahl(g.b, 2)} m` : g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
+    $('leiste-titel').textContent = g.art === 'netz' ? `LaSi-Netz · ${zahl(g.l, 2)} × ${zahl(g.b, 2)} m` : g.art === 'netzgurt' ? `Netzgurt (Paar) · ${zahl(g.stf, 0)} daN` : g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
       : g.art === 'direkt' ? `${ZURRART[g.variante]}${mittel} · LC ${zahl(g.lc, 0)} daN`
       : g.art === 'bucht' ? `Buchtlashing${mittel} · LC ${zahl(g.lc, 0)} daN` : `Zurrgurt · ${zahl(g.stf, 0)} daN`;
     $('pad').classList.add('nur-laengs');
@@ -1437,10 +1442,14 @@ function fuehreAus(aktion) {
     }
   } else if (g) {
     if (aktion === 'netzgurt' && g.art === 'netz') {
-      // Niederzurrgurt über das Netz an eine freie Stelle innerhalb des Netzes
-      const x = freierGurtX(zustand.gurte.filter((k) => k.art == null), { x0: g.x - g.l / 2, x1: g.x + g.l / 2 });
+      // Gurtpaar am Netzrand: zuerst an die Ecken, dann dazwischen
+      const x0 = g.x - g.l / 2 + 0.05, x1 = g.x + g.l / 2 - 0.05;
+      const belegt = zustand.gurte.filter((k) => k.art === 'netzgurt' && k.netz === g.id).map((k) => k.x);
+      const stellen = [x1, x0];
+      for (let teile = 2; teile <= 16 && stellen.length < 40; teile *= 2) for (let i = 1; i < teile; i += 2) stellen.push(x0 + ((x1 - x0) * i) / teile);
+      const x = Math.round((stellen.find((v) => !belegt.some((b) => Math.abs(b - v) < 0.15)) ?? (x0 + x1) / 2) * 100) / 100;
       const typ = GURTTYPEN.find((t) => t.id === 'langhebel');
-      const n = { id: neueId('g'), x, stf: typ.stf, lc: typ.lc, zweiRatschen: false };
+      const n = { id: neueId('g'), art: 'netzgurt', netz: g.id, x, stf: typ.stf, lc: typ.lc, zweiRatschen: false };
       zustand.gurte.push(n);
       schliesseBlatt();
       aendere();
@@ -1959,7 +1968,7 @@ function oeffneNetzBlatt() {
       ${feld('Länge', stepper('nl', g.l, { schritt: 0.1, min: 0.4, max: 13.6, einheit: 'm', nk: 2 }))}
       ${feld('Breite', stepper('nb', g.b, { schritt: 0.1, min: 0.4, max: 2.6, einheit: 'm', nk: 2 }))}
     </div>
-    <p class="werte">Das Netz hält alle Einheiten darunter als Block zusammen, auch zur Seite. Niederzurrgurte über dem Netz drücken über das Netz auf alle Einheiten darunter, verteilt nach Masse. Allein sichert das Netz nichts: Gurte über das Netz spannen („Gurt +“). Nach Norm wird je Verfahren gerechnet, nicht gemischt.</p>
+    <p class="werte">Das Netz hält alle Einheiten darunter als Block zusammen, auch zur Seite. „Gurt +“ setzt ein Gurtpaar an den Netzrand (links und rechts, erst an die Ecken, dann dazwischen); gespannt drücken sie das Netz und alle Einheiten darunter auf die Fläche (je Seite μ · sin α · S<sub>TF</sub>). Allein sichert das Netz nichts. Nach Norm wird je Verfahren gerechnet, nicht gemischt.</p>
     ${fuss()}`);
 }
 // Netz: Maschen über die Oberseite, an den Rändern ein Stück herunter
@@ -1981,6 +1990,26 @@ function baueNetz(g, info, gewaehlt) {
   t.userData.ziel = { art: 'gurt', id: g.id };
   anklickbar.push(t);
   ladungGruppe.add(t);
+}
+
+// Netzgurt: links und rechts vom unteren Netzrand zum Zurrpunkt am Rahmen, mit Haken und Ratsche
+function baueNetzgurt(g, info, gewaehlt) {
+  if (!info?.seiten) return;
+  const H = fahrzeug().hoehe;
+  const m = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
+  for (const s of info.seiten) {
+    const a = new THREE.Vector3(g.x, H + info.yRand, s.zR), b = new THREE.Vector3(g.x, H, s.zA);
+    const sichtbar = band(a, b, m, 0.05, 0.012);
+    sichtbar.castShadow = true;
+    ladungGruppe.add(sichtbar);
+    ladungGruppe.add(kasten(0.05, 0.05, 0.03, mat(0x8a949c, { metalness: 0.6 }), a.x, a.y, a.z)); // Haken am Netzrand
+    const r = a.clone().lerp(b, 0.55);
+    ladungGruppe.add(kasten(0.12, 0.08, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z));
+    const t = band(a, b, unsichtbar, 0.2, 0.3);
+    t.userData.ziel = { art: 'gurt', id: g.id };
+    anklickbar.push(t);
+    ladungGruppe.add(t);
+  }
 }
 
 // Holzkeile unter liegende Rollen: unter die ausgewählte, sonst unter alle ohne Keile
