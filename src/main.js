@@ -1173,7 +1173,7 @@ function gurtStatusText(g) {
   if (g.art === 'netzgurt') {
     if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
     const n = gurt(g.netz), ecke = n && (Math.abs(g.x - (n.x - n.l / 2)) < 0.1 || Math.abs(g.x - (n.x + n.l / 2)) < 0.1);
-    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · am Netzrand links und rechts${ecke ? ' (Ecke)' : ''} · ${zahl(fahrzeug().laenge / 2 - g.x, 2)} m ab Stirnwand` };
+    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · ${info.ecke ? 'Ecke, schräg zur Mitte gezurrt (hält auch längs)' : 'gerade nach unten'} · ${zahl(fahrzeug().laenge / 2 - g.x, 2)} m ab Stirnwand` };
   }
   if (g.art === 'netz') {
     if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
@@ -1447,9 +1447,16 @@ function fuehreAus(aktion) {
       const belegt = zustand.gurte.filter((k) => k.art === 'netzgurt' && k.netz === g.id).map((k) => k.x);
       const stellen = [x1, x0];
       for (let teile = 2; teile <= 16 && stellen.length < 40; teile *= 2) for (let i = 1; i < teile; i += 2) stellen.push(x0 + ((x1 - x0) * i) / teile);
-      const x = Math.round((stellen.find((v) => !belegt.some((b) => Math.abs(b - v) < 0.15)) ?? (x0 + x1) / 2) * 100) / 100;
       const typ = GURTTYPEN.find((t) => t.id === 'langhebel');
-      const n = { id: neueId('g'), art: 'netzgurt', netz: g.id, x, stf: typ.stf, lc: typ.lc, zweiRatschen: false };
+      const n = { id: neueId('g'), art: 'netzgurt', netz: g.id, x: 0, stf: typ.stf, lc: typ.lc, zweiRatschen: false };
+      // erste freie Stelle, an der kein Zurrpunkt überlastet wird und höchstens 3 Gurte je Meter hängen
+      const frei = stellen.filter((v) => !belegt.some((b) => Math.abs(b - v) < 0.15)).map((v) => Math.round(v * 100) / 100);
+      const passt = (v) => {
+        const r = pruefe({ ...zustand, gurte: [...zustand.gurte, { ...n, x: v }], flaeche: flaeche() });
+        return !r.hinweise.some((h) => (h.art === 'zurrpunkt' && h.ids.includes(n.id)) || (h.art === 'gurt-mangel' && h.id === n.id));
+      };
+      const x = frei.find(passt) ?? frei[0] ?? Math.round(((x0 + x1) / 2) * 100) / 100;
+      n.x = x;
       zustand.gurte.push(n);
       schliesseBlatt();
       aendere();
@@ -1998,7 +2005,7 @@ function baueNetzgurt(g, info, gewaehlt) {
   const H = fahrzeug().hoehe;
   const m = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
   for (const s of info.seiten) {
-    const a = new THREE.Vector3(g.x, H + info.yRand, s.zR), b = new THREE.Vector3(g.x, H, s.zA);
+    const a = new THREE.Vector3(g.x, H + info.yRand, s.zR), b = new THREE.Vector3(info.ankerX ?? g.x, H, s.zA);
     const sichtbar = band(a, b, m, 0.05, 0.012);
     sichtbar.castShadow = true;
     ladungGruppe.add(sichtbar);
