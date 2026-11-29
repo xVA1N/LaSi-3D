@@ -475,8 +475,52 @@ function baueGurt(g, info, gewaehlt) {
   if (liegt) { ratsche(v[0], v[1]); if (g.zweiRatschen) ratsche(v[3], v[2]); }
 }
 
+// Kopflashing wie in der Praxis: waagerechte Endlosschlaufe um die Stirnfläche und ein Stück um die Seiten,
+// oben mit einem Halteband gegen Abrutschen, an den Seiten je ein Spanngurt schräg zum Zurrpunkt
+function baueKopflashing(g, info, gewaehlt) {
+  const { hoehe: H } = fahrzeug();
+  const B = fahrzeug().breite + 2 * ZURRPUNKT_AUSSEN;
+  const r = info.richtung === 'rueckwaerts' ? -1 : 1, e = 0.012;
+  const yS = H + info.y, xF = info.x + r * e, um = 0.35, xS = info.x - r * um; // Schlaufe läuft um die Ecken auf die Seiten
+  const weiss = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(0xf2f2ee, { roughness: 0.7 });
+  const spann = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
+  const hoch = 0.06, dick = 0.012;
+  const teile = [
+    kasten(dick, hoch, info.z1 - info.z0 + 2 * e, weiss, xF, yS, (info.z0 + info.z1) / 2), // über die Stirnfläche
+    kasten(um, hoch, dick, weiss, (xF + xS) / 2, yS, info.z0 - e),                          // um die linke Ecke
+    kasten(um, hoch, dick, weiss, (xF + xS) / 2, yS, info.z1 + e),                          // um die rechte Ecke
+  ];
+  // Halteband von der Schlaufe über die Oberkante auf die Ladung
+  const oben = H + Math.max(...info.getroffen.map((id) => ergebnis.ergebnisse.find((x) => x.id === id)?.einheit.hoehe ?? info.y * 2));
+  if (oben - yS > 0.1) {
+    teile.push(kasten(dick, oben - yS, 0.05, weiss, xF, (oben + yS) / 2, (info.z0 + info.z1) / 2));
+    teile.push(kasten(0.4, dick, 0.05, weiss, info.x - r * 0.2, oben + e, (info.z0 + info.z1) / 2));
+  }
+  for (const t of teile) { t.castShadow = true; ladungGruppe.add(t); }
+  // Spanngurte von den Schlaufenenden zu den Zurrpunkten, mit Ratsche
+  for (const [z, zA] of [[info.z0 - e, -B / 2], [info.z1 + e, B / 2]]) {
+    const a = new THREE.Vector3(xS, yS, z), b = new THREE.Vector3(info.ankerX, H, zA);
+    const sichtbar = band(a, b, spann, 0.05, 0.012);
+    sichtbar.castShadow = true;
+    ladungGruppe.add(sichtbar);
+    const r2 = a.clone().lerp(b, 0.55);
+    ladungGruppe.add(kasten(0.12, 0.08, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r2.x, r2.y, r2.z));
+  }
+  // Trefferflächen zum Antippen (Schlaufe und Spanngurte)
+  const treffer = [[new THREE.Vector3(xF, yS, info.z0), new THREE.Vector3(xF, yS, info.z1)],
+    [new THREE.Vector3(xS, yS, info.z0), new THREE.Vector3(info.ankerX, H, -B / 2)],
+    [new THREE.Vector3(xS, yS, info.z1), new THREE.Vector3(info.ankerX, H, B / 2)]];
+  for (const [a, b] of treffer) {
+    const t = band(a, b, unsichtbar, 0.2, 0.3);
+    t.userData.ziel = { art: 'gurt', id: g.id };
+    anklickbar.push(t);
+    ladungGruppe.add(t);
+  }
+}
+
 function baueKopf(g, info, gewaehlt) {
   if (!info?.getroffen.length) return;
+  if (zurrmittel(g)?.art !== 'kette') { baueKopflashing(g, info, gewaehlt); return; }
   const { hoehe: H } = fahrzeug();
   const B = fahrzeug().breite + 2 * ZURRPUNKT_AUSSEN;
   const e = 0.03, richtung = info.richtung === 'rueckwaerts' ? -1 : 1, aussen = richtung * e;
