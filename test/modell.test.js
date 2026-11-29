@@ -408,3 +408,55 @@ test('Blockverband wirkt nur in Schubrichtung: die vordere Kiste wird von der hi
   assert.equal(r.ergebnisse.find((e) => e.id === 'vorne').richtungen.vorwaerts.ok, false);
   assert.equal(r.ergebnisse.find((e) => e.id === 'vorne').richtungen.rueckwaerts.ok, true); // nach hinten schiebt sie die gezurrte
 });
+
+test('Gestapelte EPAL: nicht verbändert jede Lage für sich, verbändert eine Einheit', async () => {
+  const { ladeeinheiten: le } = await import('../src/modell.js');
+  const pal = (id, mehr = {}) => ({ id, typ: 'palette', art: 'europalette', name: 'EPAL', material: 'holz', masse: 25, l: 1.2, b: 0.8, h: 0.144, x: 0, z: 0, drehung: 0, ...mehr });
+  const last = (id) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 300, l: 1.2, b: 0.8, h: 0.8, x: 0, z: 0, drehung: 0 });
+  // obere Lage (EPAL mit Kiste) eine Stufe höher abgestellt
+  const lose = le([pal('p1'), last('k1'), pal('p2', { stufe: 1 }), { ...last('k2'), stufe: 1 }]);
+  assert.equal(lose.einheiten.length, 2);
+  const unten = lose.einheiten.find((e) => e.id === 'p1');
+  assert.equal(unten.masseGesamt, 650);
+  assert.equal(lose.einheiten.find((e) => e.id === 'p2').unten, unten);
+  assert.equal(le([pal('p1', { verbaendert: true }), last('k1'), pal('p2', { stufe: 1 }), { ...last('k2'), stufe: 1 }]).einheiten.length, 1);
+  // leere EPAL übereinander: jede für sich
+  assert.equal(le([pal('a'), pal('b'), pal('c')]).einheiten.length, 3);
+});
+
+test('Stapel: Niederzurren über die obere Lage hält auch die untere', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const kiste = (id, mehr = {}) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 200, l: 1.2, b: 1.0, h: 0.6, x: 0, z: 0, drehung: 0, ...mehr });
+  const r = p({ objekte: [kiste('u'), kiste('o')], gurte: [{ id: 'g', x: 0, stf: 500, lc: 2500, zweiRatschen: false }], flaeche });
+  assert.equal(r.ergebnisse.length, 2);
+  const u = r.ergebnisse.find((e) => e.id === 'u'), o = r.ergebnisse.find((e) => e.id === 'o');
+  assert.ok(u.richtungen.seitlich.hat > 0 && o.richtungen.seitlich.hat > 0);
+  assert.equal(u.einheit.masseGesamt, 400); // unten zählt die Masse darüber mit
+  assert.ok(Math.abs(u.richtungen.seitlich.brauch - (0.5 - 0.45) * 400 * 9.81 * 1.1) < 1e-6);
+});
+
+test('Formschluss und Block brauchen eine Mindestanlage (eine Ecke reicht nicht)', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const kiste = (id, x, z) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 500, l: 1.2, b: 1.0, h: 1, x, z, drehung: 0 });
+  // vordere Kiste an der Stirnwand, hintere nur 0,2 m seitlich überlappend
+  const ecke = p({ objekte: [kiste('v', 6.2, -0.7), kiste('h', 5.0, 0.1)], gurte: [], flaeche });
+  assert.equal(ecke.ergebnisse.find((e) => e.id === 'h').richtungen.vorwaerts.formschluss, false);
+  const voll = p({ objekte: [kiste('v', 6.2, -0.7), kiste('h', 5.0, -0.5)], gurte: [], flaeche });
+  assert.equal(voll.ergebnisse.find((e) => e.id === 'h').richtungen.vorwaerts.formschluss, true);
+});
+
+test('Block nach Norm: Niederzurren und Direktzurren werden nicht gemischt', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const kiste = (id, x) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 1000, l: 1.2, b: 1.0, h: 1, x, z: 0, drehung: 0 });
+  const nieder = (id, x) => ({ id, x, stf: 500, lc: 2500, zweiRatschen: false });
+  const kopf = { id: 'k', art: 'kopf', ziel: 'v', seite: 'vorne', abstand: 1.0, lc: 2500, stf: 500 };
+  // vorne Kopfschlinge, hinten Niederzurren: der Block rechnet je Verfahren, nicht die Summe beider
+  const r = p({ objekte: [kiste('v', 1.2), kiste('h', 0)], gurte: [kopf, nieder('a', 0)], flaeche });
+  const h = r.ergebnisse.find((e) => e.id === 'h').richtungen.vorwaerts;
+  assert.ok(h.block);
+  const v = r.ergebnisse.find((e) => e.id === 'v').richtungen.vorwaerts.verfahren;
+  const hv = r.ergebnisse.find((e) => e.id === 'h').richtungen.vorwaerts.verfahren;
+  const nurNieder = (v.nieder.brauch + hv.nieder.brauch) / (v.nieder.hat + hv.nieder.hat);
+  const nurDirekt = (v.direkt.brauch + hv.direkt.brauch) / (v.direkt.hat + hv.direkt.hat);
+  assert.ok(Math.abs(h.block.auslastung - Math.min(nurNieder, nurDirekt)) < 1e-9);
+});
