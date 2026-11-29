@@ -490,11 +490,12 @@ function baueKopflashing(g, info, gewaehlt) {
     kasten(um, hoch, dick, weiss, (xF + xS) / 2, yS, info.z0 - e),                          // um die linke Ecke
     kasten(um, hoch, dick, weiss, (xF + xS) / 2, yS, info.z1 + e),                          // um die rechte Ecke
   ];
-  // Halteband von der Schlaufe über die Oberkante auf die Ladung
-  const oben = H + Math.max(...info.getroffen.map((id) => ergebnis.ergebnisse.find((x) => x.id === id)?.einheit.hoehe ?? info.y * 2));
+  // Halteband von der Schlaufe über die Oberkante der Fläche, um die die Schlaufe liegt (Ladung oder Lastverteiler)
+  const oben = H + (info.oben ?? info.y * 2);
   if (oben - yS > 0.1) {
-    teile.push(kasten(dick, oben - yS, 0.05, weiss, xF, (oben + yS) / 2, (info.z0 + info.z1) / 2));
-    teile.push(kasten(0.4, dick, 0.05, weiss, info.x - r * 0.2, oben + e, (info.z0 + info.z1) / 2));
+    const zm = (info.z0 + info.z1) / 2;
+    teile.push(kasten(dick, oben - yS + e, 0.05, weiss, xF, (oben + yS) / 2, zm));
+    teile.push(kasten(0.25, dick, 0.05, weiss, info.x - r * 0.125, oben + e / 2, zm));
   }
   for (const t of teile) { t.castShadow = true; ladungGruppe.add(t); }
   // Spanngurte von den Schlaufenenden zu den Zurrpunkten, mit Ratsche

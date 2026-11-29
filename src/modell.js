@@ -254,7 +254,7 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
   const faktor = (mu) => schenkel.reduce((s, k) => s + Math.cos(k.alpha) * Math.cos(k.beta) + mu * F_MU_DIREKT * Math.sin(k.alpha), 0);
   const grad = (r) => (r * 180) / Math.PI;
   return {
-    x, y, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
+    x, y, oben: y0 + hoeheFlaeche, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
     richtung: hinten ? 'rueckwaerts' : 'vorwaerts',
     winkel: grad((schenkel[0].alpha + schenkel[1].alpha) / 2),
     beta: grad((schenkel[0].beta + schenkel[1].beta) / 2),
