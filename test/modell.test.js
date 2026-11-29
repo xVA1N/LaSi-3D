@@ -476,3 +476,9 @@ test('Kopfschlinge um eine Reihe: drei EPAL nebeneinander, Kraft nach Masse vert
   const versetzt = p({ objekte: [kiste('a', -0.8), { ...kiste('b', 0), x: 0.2 }], gurte: [{ ...g, ziel: 'a' }], flaeche });
   assert.deepEqual(versetzt.gurte[0].getroffen, ['a']);
 });
+
+test('Stirnwand EN 12642 Code L: 40 % der Nutzlast, höchstens 5000 daN', async () => {
+  const { stirnwandKraft } = await import('../src/modell.js');
+  assert.equal(stirnwandKraft(24000), 50000);
+  assert.ok(Math.abs(stirnwandKraft(3300) - 0.4 * 3300 * 9.81) < 1e-6); // ≈ 1295 daN
+});

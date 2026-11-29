@@ -30,7 +30,7 @@ const neueId = (p) => `${p}${Date.now().toString(36)}${++zaehler}`;
 const fahrzeug = () => FAHRZEUGE.find((f) => f.id === zustand.fahrzeugId) ?? FAHRZEUGE[0];
 // Zurrpunkte am Rahmen: nach EN 12640 (LC je nach Fahrzeug) oder Anschlagpunkt/Schäkel mit Belastungswinkel
 const zurrpunkt = () => zustand.zurrpunkt ?? { art: 'en12640', lc: fahrzeug().zurrpunktLC ?? 2000 };
-const flaeche = () => ({ ...fahrzeug(), zurrpunkt: zurrpunkt() });
+const flaeche = () => ({ ...fahrzeug(), zurrpunkt: zurrpunkt(), nutzlast: zustand.nutzlast > 0 ? zustand.nutzlast : fahrzeug().nutzlast });
 const objekt = (id) => zustand.objekte.find((o) => o.id === id);
 const gurt = (id) => zustand.gurte.find((g) => g.id === id);
 const gewaehltesObjekt = () => (auswahl?.art === 'objekt' ? objekt(auswahl.id) : null);
@@ -1229,7 +1229,7 @@ function zeigeErgebnis() {
     ${zeile('Überstand hinten', m2(um.ueberHinten), `max. ${m2(GRENZEN.ueberstandHinten)}`, um.ueberHinten <= GRENZEN.ueberstandHinten + 1e-9)}
     </table>${um.meldungen.length ? `<ul class="meldungen">${um.meldungen.map((x) => `<li class="${x.stufe === 'fehler' ? 'schlecht' : x.stufe === 'pflicht' ? 'pflicht' : ''}">${esc(x.text)}</li>`).join('')}</ul>` : ''}</div>`;
   const meldungen = r.hinweise.map((h) => `<li class="${h.art === 'gurt' ? '' : 'schlecht'}">${esc(h.text)}</li>`).join('');
-  const wand = r.stirnwandLast > 0 ? `<p class="werte">Stirnwand: ${zahl(r.stirnwandLast / 10, 0)} daN von ${zahl(STIRNWAND_KRAFT_N / 10, 0)} daN</p>` : '';
+  const wand = r.stirnwandLast > 0 ? `<p class="werte">Stirnwand: ${zahl(r.stirnwandLast / 10, 0)} daN von ${zahl(r.stirnwandMax / 10, 0)} daN (40 % der Nutzlast, max. 5000)</p>` : '';
   const karten = r.ergebnisse.map((e) => {
     const zeilen = Object.entries(e.richtungen).map(([k, d]) => {
       let text;

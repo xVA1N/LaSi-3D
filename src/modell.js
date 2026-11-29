@@ -15,6 +15,8 @@ import { G, BEIWERTE_STRASSE, SICHERHEIT_NIEDERZURREN, K_FAKTOR } from './berech
 
 export const RICHTUNGEN = ['vorwaerts', 'rueckwaerts', 'seitlich'];
 export const STIRNWAND_KRAFT_N = 50000; // 5000 daN, Stirnwand nach EN 12642 Code L (Obergrenze)
+/** Belastbarkeit der Stirnwand nach EN 12642 Code L: 40 % der Nutzlast, höchstens 5000 daN (in N) */
+export const stirnwandKraft = (nutzlastKg) => Math.min(STIRNWAND_KRAFT_N, nutzlastKg > 0 ? 0.4 * nutzlastKg * G : STIRNWAND_KRAFT_N);
 const ABSTAND_FORMSCHLUSS = 0.03; // bis 3 cm Lücke gilt noch als formschlüssig
 export const MIN_ANLAGE = 0.5; // Formschluss/Block: Anlage über mindestens die halbe Breite des schmaleren Teils
 
@@ -691,7 +693,8 @@ export function pruefe({ objekte, gurte, flaeche }) {
     const last = balkenLast.get(b.id) ?? 0;
     if (last > (b.lc ?? 800) * 10 + 1e-6) hinweise.push({ art: 'sperrbalken', id: b.id, text: `${b.name} überlastet: ${Math.round(last / 10)} daN, zulässig ${b.lc ?? 800} daN. Weiteren Balken setzen oder zusätzlich zurren.` });
   }
-  if (stirnwandLast > STIRNWAND_KRAFT_N) hinweise.push({ art: 'stirnwand', text: `Last auf die Stirnwand ${Math.round(stirnwandLast / 10)} daN, zulässig sind höchstens 5000 daN.` });
+  const stirnwandMax = stirnwandKraft(flaeche.nutzlast);
+  if (stirnwandLast > stirnwandMax + 1e-6) hinweise.push({ art: 'stirnwand', text: `Last auf die Stirnwand ${Math.round(stirnwandLast / 10)} daN, zulässig sind ${Math.round(stirnwandMax / 10)} daN (EN 12642 Code L: 40 % der Nutzlast, höchstens 5000 daN).` });
   for (let i = 0; i < einheiten.length; i++) {
     for (let j = i + 1; j < einheiten.length; j++) {
       const a = einheiten[i], b = einheiten[j];
@@ -699,7 +702,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
     }
   }
 
-  return { ergebnisse, gurte: gurtInfo, zurrpunkte: zurrpunktInfo, lage, stirnwandLast, balkenLast, hinweise, ok: ergebnisse.every((e) => e.ok) && !hinweise.some((h) => h.art !== 'gurt') };
+  return { ergebnisse, gurte: gurtInfo, zurrpunkte: zurrpunktInfo, lage, stirnwandLast, stirnwandMax, balkenLast, hinweise, ok: ergebnisse.every((e) => e.ok) && !hinweise.some((h) => h.art !== 'gurt') };
 }
 
 /**
