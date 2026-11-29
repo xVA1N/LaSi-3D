@@ -460,3 +460,19 @@ test('Block nach Norm: Niederzurren und Direktzurren werden nicht gemischt', asy
   const nurDirekt = (v.direkt.brauch + hv.direkt.brauch) / (v.direkt.hat + hv.direkt.hat);
   assert.ok(Math.abs(h.block.auslastung - Math.min(nurNieder, nurDirekt)) < 1e-9);
 });
+
+test('Kopfschlinge um eine Reihe: drei EPAL nebeneinander, Kraft nach Masse verteilt', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const kiste = (id, z, masse = 400) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse, l: 1.2, b: 0.8, h: 1, x: 0, z, drehung: 0 });
+  const objekte = [kiste('a', -0.8), kiste('b', 0), kiste('c', 0.8, 800)];
+  const g = { id: 'g', art: 'kopf', ziel: 'b', seite: 'hinten', abstand: 1.0, lc: 2500, stf: 500 };
+  const r = p({ objekte, gurte: [g], flaeche });
+  const info = r.gurte[0];
+  assert.deepEqual([...info.getroffen].sort(), ['a', 'b', 'c']);
+  assert.ok(Math.abs(info.z0 + 1.2) < 1e-9 && Math.abs(info.z1 - 1.2) < 1e-9);
+  const hat = (id) => r.ergebnisse.find((e) => e.id === id).richtungen.rueckwaerts.verfahren.direkt.hat;
+  assert.ok(Math.abs(hat('c') - 2 * hat('a')) < 1e-6); // doppelte Masse, doppelter Anteil
+  // nicht bündig (20 cm zurück): gehört nicht zur Reihe
+  const versetzt = p({ objekte: [kiste('a', -0.8), { ...kiste('b', 0), x: 0.2 }], gurte: [{ ...g, ziel: 'a' }], flaeche });
+  assert.deepEqual(versetzt.gurte[0].getroffen, ['a']);
+});
