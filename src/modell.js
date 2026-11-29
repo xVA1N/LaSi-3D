@@ -424,6 +424,37 @@ export function pruefe({ objekte, gurte, flaeche }) {
     return { n, r, einheiten: einheitenUnter, oben: einheitenUnter.length ? Math.max(...einheitenUnter.map((e) => e.hoehe)) : 0 };
   });
   const gurtInfo = gurte.map((g) => {
+    if (g.art === 'netzgurt') {
+      // Gurtpaar am Netzrand: links und rechts am unteren Rand des Netzes (an der Ecke oder dazwischen) zum Zurrpunkt.
+      // Beide Seiten gespannt drücken das Netz und damit alle Einheiten darunter auf die Fläche (je Seite μ · sin α · F_T).
+      const netz = netze.find((x) => x.n.id === g.netz);
+      if (!netz || !netz.einheiten.length) return mangel(g, { id: g.id, art: 'netzgurt', getroffen: [], winkel: 0 }, 'Netzgurt ohne Netz.');
+      const Bz = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
+      const yRand = Math.max(0.05, netz.oben - 0.3);
+      const seiten = [[netz.r.z0, -Bz], [netz.r.z1, Bz]].map(([zR, zA]) => {
+        const dz = Math.abs(zA - zR);
+        return { zR, zA, sin: dz <= 1e-6 ? 1 : yRand / Math.hypot(dz, yRand) };
+      });
+      const grad = (x) => (Math.asin(Math.min(1, x)) * 180) / Math.PI;
+      const info = { id: g.id, art: 'netzgurt', getroffen: netz.einheiten.map((e) => e.id), x: g.x, yRand, seiten, winkel: grad((seiten[0].sin + seiten[1].sin) / 2) };
+      if (g.x < netz.r.x0 - 1e-6 || g.x > netz.r.x1 + 1e-6) return mangel(g, info, 'Netzgurt liegt nicht am Netz.');
+      info.punkt = punktLast(g, g.x, -1, rechenkraftDaN(g), grad(seiten[0].sin));
+      const rechts = punktLast(g, g.x, 1, rechenkraftDaN(g), grad(seiten[1].sin));
+      if (rechts.zul < info.punkt.zul) info.punkt = rechts;
+      if (rechenkraftDaN(g) > info.punkt.zul + 1e-9) return mangel(g, info, `Vorspannkraft ${rechenkraftDaN(g)} daN ist mehr, als der Zurrpunkt hält (${Math.round(info.punkt.zul)} daN).`);
+      const ft = rechenkraftDaN(g) * 10, summe = netz.einheiten.reduce((s2, e) => s2 + e.masseGesamt, 0);
+      const darunter = (e) => (e.unten ? [e.unten, ...darunter(e.unten)] : []);
+      for (const oben of netz.einheiten) {
+        const anteil = oben.masseGesamt / summe;
+        for (const e of [oben, ...darunter(oben)]) {
+          const b = beitrag.get(e.id);
+          b.reib += e.mu * (seiten[0].sin + seiten[1].sin) * ft * anteil;
+          b.kipp += ft * e.basis.lz * ((seiten[0].sin + seiten[1].sin) / 2) * anteil;
+          if (!b.gurte.includes(g.id)) b.gurte.push(g.id);
+        }
+      }
+      return info;
+    }
     if (g.art === 'netz') {
       const netz = netze.find((x) => x.n === g);
       const info = { id: g.id, art: 'netz', getroffen: netz.einheiten.map((e) => e.id), oben: netz.oben, ...netz.r };
