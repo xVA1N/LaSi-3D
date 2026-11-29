@@ -1,3 +1,4 @@
+import { istLueckenfueller, istBalken } from './daten.js';
 // Rechenmodell für frei platzierte Ladung, Hilfsmittel und Gurte auf der Ladefläche.
 // Ohne Browser, damit es mit `npm test` geprüft werden kann.
 //
@@ -363,7 +364,7 @@ export function freiraum(objekte, lage, einheit, flaeche, seite) {
 export function gurtKollision(punkte, objekte, lage, ausgenommen) {
   const rand = 0.02; // Berühren ist erlaubt
   for (const o of objekte) {
-    if (o.typ === 'rhm' || o.art === 'sperrbalken' || ausgenommen.has(o.id)) continue;
+    if (o.typ === 'rhm' || istBalken(o) || ausgenommen.has(o.id)) continue;
     const f = fussabdruck(o), y = lage.get(o.id)?.y ?? 0;
     const q = { x0: f.x0 + rand, x1: f.x1 - rand, y0: y + rand, y1: y + o.h - rand, z0: f.z0 + rand, z1: f.z1 - rand };
     if (q.y1 <= q.y0) continue;
@@ -541,8 +542,8 @@ export function pruefe({ objekte, gurte, flaeche }) {
   // Formschluss: nach vorne an der Stirnwand, in beide Richtungen an einem Sperrbalken, oder an etwas,
   // das selbst formschlüssig steht (andere Einheit, hochkant stehende EPAL oder Staupolster als Füllmittel).
   // Jedes Glied merkt sich, an welchem Anschlag (Stirnwand oder Sperrbalken) es am Ende hängt.
-  const staupolster = objekte.filter((o) => o.art === 'staupolster');
-  const sperrbalken = objekte.filter((o) => o.art === 'sperrbalken');
+  const staupolster = objekte.filter(istLueckenfueller);
+  const sperrbalken = objekte.filter(istBalken);
   const hoch = (o) => ({ y0: lage.get(o.id)?.y ?? 0, y1: (lage.get(o.id)?.y ?? 0) + o.h });
   const glieder = [
     ...einheiten.map((e) => ({ id: e.id, f: { ...e.f, y0: e.y0, y1: e.hoehe } })),
@@ -683,12 +684,12 @@ export function pruefe({ objekte, gurte, flaeche }) {
     const andere = [...glieder.filter((g) => g.id !== p.id).map((g) => g.f), ...sperrbalken.map(fussabdruck)];
     const davor = luecke(L / 2 - f.x1) || andere.some((n) => quer(f, n) && luecke(n.x0 - f.x1));
     const dahinter = andere.some((n) => quer(f, n) && luecke(f.x0 - n.x1));
-    if (!(davor && dahinter)) hinweise.push({ art: 'lose', id: p.id, text: 'Staupolster ist nicht eingeklemmt: in eine Lücke zwischen Ladung, Stirnwand oder Sperrbalken stellen.' });
+    if (!(davor && dahinter)) hinweise.push({ art: 'lose', id: p.id, text: `${p.name} ist nicht eingeklemmt: in eine Lücke zwischen Ladung, Stirnwand oder Sperrbalken stellen.` });
   }
   // Sperrbalken halten nur bis zu ihrer zulässigen Kraft (LC)
   for (const b of sperrbalken) {
     const last = balkenLast.get(b.id) ?? 0;
-    if (last > (b.lc ?? 800) * 10 + 1e-6) hinweise.push({ art: 'sperrbalken', id: b.id, text: `Sperrbalken überlastet: ${Math.round(last / 10)} daN, zulässig ${b.lc ?? 800} daN. Weiteren Sperrbalken setzen oder zusätzlich zurren.` });
+    if (last > (b.lc ?? 800) * 10 + 1e-6) hinweise.push({ art: 'sperrbalken', id: b.id, text: `${b.name} überlastet: ${Math.round(last / 10)} daN, zulässig ${b.lc ?? 800} daN. Weiteren Balken setzen oder zusätzlich zurren.` });
   }
   if (stirnwandLast > STIRNWAND_KRAFT_N) hinweise.push({ art: 'stirnwand', text: `Last auf die Stirnwand ${Math.round(stirnwandLast / 10)} daN, zulässig sind höchstens 5000 daN.` });
   for (let i = 0; i < einheiten.length; i++) {
