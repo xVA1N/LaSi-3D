@@ -242,7 +242,9 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
     hoeheFlaeche = Math.min(hoeheFlaeche, v.h);
   }
   const lastverteiler = lastverteilerAlle[0] ?? null;
-  const y = y0 + hoeheFlaeche / 2; // Schlinge etwa auf halber Höhe der Fläche
+  // Schlaufe im oberen Bereich der Fläche (Standard 3/4 der Höhe), einstellbar über g.hoehe (Anteil 0,1–0,95)
+  const anteil = Math.min(Math.max(g.hoehe ?? 0.75, 0.1), 0.95);
+  const y = y0 + hoeheFlaeche * anteil;
   const ankerX = Math.min(Math.max(hinten ? x + g.abstand : x - g.abstand, -L), L);
   const dx = Math.max(Math.abs(ankerX - x), 0.01);
   const schenkel = [[z0, -B], [z1, B]].map(([zEcke, zAnker]) => {
@@ -254,7 +256,7 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
   const faktor = (mu) => schenkel.reduce((s, k) => s + Math.cos(k.alpha) * Math.cos(k.beta) + mu * F_MU_DIREKT * Math.sin(k.alpha), 0);
   const grad = (r) => (r * 180) / Math.PI;
   return {
-    x, y, oben: y0 + hoeheFlaeche, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
+    x, y, oben: y0 + hoeheFlaeche, flaecheHoehe: hoeheFlaeche, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
     richtung: hinten ? 'rueckwaerts' : 'vorwaerts',
     winkel: grad((schenkel[0].alpha + schenkel[1].alpha) / 2),
     beta: grad((schenkel[0].beta + schenkel[1].beta) / 2),

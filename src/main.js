@@ -1559,11 +1559,13 @@ function oeffneGurtBlatt() {
 function oeffneKopfBlatt() {
   const g = gewaehlterGurt();
   if (!g) return;
+  const info = ergebnis.gurte.find((i) => i.id === g.id);
   oeffneBlatt(`<h3 id="blatt-titel">Kopfschlinge</h3><div class="lage" id="blatt-lage"></div>
     ${feld('Seite der Ladung', `<div class="chips"><button type="button" data-seite="hinten" class="${g.seite === 'hinten' ? 'an' : ''}">hinten (hält nach hinten)</button><button type="button" data-seite="vorne" class="${g.seite === 'vorne' ? 'an' : ''}">vorne (hält nach vorne)</button></div>`)}
     <div class="drei" style="grid-template-columns:1fr 1fr">
       ${feld('Zurrkraft LC', stepper('lc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'lc'))}
       ${feld('Zurrpunkte entfernt', stepper('zurrabstand', g.abstand, { schritt: 0.05, min: 0.2, max: 8, einheit: 'm', nk: 2 }))}
+      ${feld('Höhe der Schlaufe', stepper('kopfhoehe', Math.round((info?.flaecheHoehe ?? 1) * (g.hoehe ?? 0.75) * 100) / 100, { schritt: 0.05, min: 0.05, max: 4, einheit: 'm über Unterkante', nk: 2 }))}
     </div>
     <p class="werte">Gerechnet als Direktzurren: je Schenkel LC · (cos α · cos β + 0,75 · μ · sin α). Je weiter die Zurrpunkte entfernt sind, desto flacher und wirksamer zieht die Schlinge.</p>
     ${fuss()}`);
@@ -1664,7 +1666,7 @@ function freieZurrpunkte(neu, setze) {
   setze(ersatz ?? 1.0);
 }
 
-let verteilerAn = true;
+let verteilerAn = false; // EPAL als Lastverteiler nur auf Wunsch
 /**
  * Zu welcher Ladung ein Gurt gehört: Ladegut selbst, Ladung auf einer Palette/RHM,
  * oder bei einer Hochkant-Palette die Ladung, an der sie steht (mit der passenden Seite).
@@ -1765,6 +1767,7 @@ function setzeWert(name, v) {
   } else if (g) {
     if (name === 'abstand') g.x = Math.round((fahrzeug().laenge / 2 - v) * 1000) / 1000;
     else if (name === 'zurrabstand') g.abstand = kopfAbstand(v);
+    else if (name === 'kopfhoehe') { const hf = ergebnis.gurte.find((i) => i.id === g.id)?.flaecheHoehe ?? 1; g.hoehe = Math.min(Math.max(v / hf, 0.1), 0.95); }
     else if (name === 'dlc') setzeDirekt(g, 'lc', v);
     else if (name === 'dabstand') setzeDirekt(g, 'abstand', direktAbstand(v));
     else if (name === 'anschlag') setzeDirekt(g, 'anschlag', v);

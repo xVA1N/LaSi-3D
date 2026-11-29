@@ -107,8 +107,8 @@ test('Kopfschlinge hinten sichert rückwärts (Direktzurren, μ · 0,75)', () =>
   assert.equal(d.methode, 'kopf');
   // Bedarf: (0,5 − 0,45 · 0,75) · 1200 · 9,81 = 1912,95 N
   assert.ok(Math.abs(d.brauch - 1912.95) < 0.01);
-  // Geometrie: Schlinge auf 0,5 m Höhe, Ecken bei z = ±0,5, Anker 1 m davor am Rahmen (z = ±1,305)
-  const horizontal = Math.hypot(1, 0.805), a = Math.atan2(0.5, horizontal), b = Math.atan2(0.805, 1);
+  // Geometrie: Schlinge auf 0,75 m Höhe (3/4 der Kiste), Ecken bei z = ±0,5, Anker 1 m davor am Rahmen (z = ±1,305)
+  const horizontal = Math.hypot(1, 0.805), a = Math.atan2(0.75, horizontal), b = Math.atan2(0.805, 1);
   const erwartet = 2 * 25000 * (Math.cos(a) * Math.cos(b) + 0.45 * 0.75 * Math.sin(a));
   assert.ok(Math.abs(d.hat - erwartet) < 0.01);
   assert.equal(r.ergebnisse[0].richtungen.vorwaerts.ok, false); // hinten hält nicht nach vorne
