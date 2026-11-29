@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { pruefe, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, kopfReihe, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN } from './modell.js';
-import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel } from './daten.js';
+import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel, istLueckenfueller, istBalken, LUECKENFUELLER, BALKEN, ZURRMITTEL_DIREKT } from './daten.js';
 import { methoden } from './methoden.js';
 import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
 import { pruefeUebermass, GRENZEN } from './uebermass.js';
@@ -274,7 +274,7 @@ welt.add(ladungGruppe);
 const objektGruppen = new Map(); // Objekt-ID → gezeichnete Gruppe (für die Fahrt-Simulation)
 let anklickbar = [];
 
-const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0 };
+const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0, klemmbalken: 0xc9b14a, kantholz: 0xb08452, kartons: 0xc9a46b, saecke: 0xe3dcc6, bigbag: 0xf1f1ec, schnittholz: 0xdcb478, betonplatte: 0xa7a9a6, maschine: 0x3b7d4a, kabeltrommel: 0xb5864f };
 const css = (farbe) => `#${farbe.toString(16).padStart(6, '0')}`;
 
 // Europalette liegend (dx × dz, 144 mm hoch): 5 Deckbretter und 3 Bodenbretter längs der 1,2-m-Seite,
@@ -313,7 +313,9 @@ function baueObjekt(o, y, status, gewaehlt, deckNachMinus = false) {
     g.add(europalette(l, b));
   } else if (o.typ === 'rhm') {
     g.add(kasten(l, h, b, mat(FARBEN.rhm), 0, h / 2, 0));
-  } else if (o.art === 'staupolster') {
+  } else if (o.art === 'kantholz') {
+    g.add(kasten(l, h, b, mat(FARBEN.kantholz, { roughness: 0.8 }), 0, h / 2, 0));
+  } else if (istLueckenfueller(o)) {
     // aufgeblasener Luftsack: weiches Kissen mit Steppnähten und Ventil
     const kissen = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), mat(FARBEN.staupolster, { roughness: 0.9 }));
     kissen.scale.set(l, h, b);
@@ -323,12 +325,32 @@ function baueObjekt(o, y, status, gewaehlt, deckNachMinus = false) {
     g.add(kasten(l * 0.9, h * 0.96, b * 0.96, mat(FARBEN.staupolster, { roughness: 0.9 }), 0, h / 2, 0));
     for (const z of [-b / 4, 0, b / 4]) g.add(kasten(l * 0.92, h * 0.9, 0.01, mat(0xc9c2ae), 0, h / 2, z));
     g.add(kasten(l * 0.6, 0.06, 0.06, mat(0xd23c2c), l * 0.2, h * 0.75, b * 0.3));
-  } else if (o.art === 'sperrbalken') {
+  } else if (istBalken(o)) {
     // Sperrbalken quer in den Seitenschienen, etwa auf halber Ladehöhe
-    const y = 0.9, metall = mat(FARBEN.sperrbalken, { metalness: 0.6, roughness: 0.35 });
+    const y = o.art === 'klemmbalken' ? 1.2 : 0.9, metall = mat(FARBEN[o.art] ?? FARBEN.sperrbalken, { metalness: 0.6, roughness: 0.35 });
     g.add(kasten(0.06, 0.08, b - 0.04, metall, 0, y, 0));
     for (const s of [-1, 1]) g.add(kasten(0.1, 0.16, 0.03, mat(0x3a4148, { metalness: 0.5 }), 0, y, s * (b / 2 - 0.015)));
     g.add(kasten(0.06, 0.012, b - 0.04, mat(0x0, { transparent: true, opacity: 0.12, depthWrite: false }), 0, 0.006, 0)); // Schatten-/Greiffläche
+  } else if (o.art === 'kabeltrommel') {
+    // Kabeltrommel liegend: zwei Holzscheiben, dazwischen das aufgewickelte Kabel; rollt wie ein Rohr
+    const r = b / 2, yc = h - r, achse = (geo) => geo.rotateZ(Math.PI / 2);
+    for (const s of [-1, 1]) {
+      const scheibe = new THREE.Mesh(achse(new THREE.CylinderGeometry(r, r, 0.06, 40)), mat(FARBEN.kabeltrommel, { roughness: 0.8 }));
+      scheibe.position.set(s * (l / 2 - 0.03), yc, 0);
+      scheibe.castShadow = true;
+      g.add(scheibe);
+    }
+    const kabel = new THREE.Mesh(achse(new THREE.CylinderGeometry(r * 0.78, r * 0.78, l - 0.12, 32)), mat(0x24282c, { roughness: 0.6 }));
+    kabel.position.y = yc;
+    g.add(kabel);
+    if (o.keile) {
+      const keil = mat(0x7a5a36);
+      for (const x of [-l / 2 + 0.03, l / 2 - 0.03]) for (const s of [-1, 1]) {
+        const k = kasten(0.12, 0.14, 0.2, keil, x, 0.07, s * (r * 0.75));
+        k.rotation.x = s * Math.PI / 5;
+        g.add(k);
+      }
+    }
   } else if (o.form === 'rohr') {
     // liegendes Rohr, Achse in Längsrichtung des Objekts; auf Wunsch auf Kanthölzern mit Keilen
     const r = b / 2, yc = h - r;
@@ -363,6 +385,24 @@ function baueObjekt(o, y, status, gewaehlt, deckNachMinus = false) {
     const gitter = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(l, h - 0.13, b, 4, 3, 4)), linie(0x8d969e));
     gitter.position.y = 0.13 + (h - 0.13) / 2;
     g.add(gitter);
+  } else if (o.art === 'maschine') {
+    // Maschine auf zwei Holzkufen
+    for (const z of [-b / 2 + 0.08, b / 2 - 0.08]) g.add(kasten(l, 0.12, 0.14, mat(0x9a7448), 0, 0.06, z));
+    g.add(kasten(l * 0.92, h - 0.12, b * 0.9, mat(FARBEN.maschine, { metalness: 0.3, roughness: 0.5 }), 0, 0.12 + (h - 0.12) / 2, 0));
+    g.add(kasten(l * 0.3, 0.25, 0.02, mat(0xe8e8e8), l * 0.15, h * 0.7, b * 0.45 + 0.011));
+  } else if (o.art === 'bigbag') {
+    const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.48, 1, 4, 1).rotateY(Math.PI / 4), mat(FARBEN.bigbag, { roughness: 0.95 }));
+    sack.scale.set(l * Math.SQRT1_2 * 2, h * 0.92, b * Math.SQRT1_2 * 2);
+    sack.position.y = h * 0.46;
+    sack.castShadow = true;
+    g.add(sack);
+    for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) g.add(kasten(0.05, 0.16, 0.05, mat(0x2f6fb0), x * (l / 2 - 0.08), h * 0.96, z * (b / 2 - 0.08)));
+  } else if (o.art === 'schnittholz') {
+    const lagen = Math.max(1, Math.round(h / 0.1));
+    for (let i = 0; i < lagen; i++) {
+      g.add(kasten(l, h / lagen - 0.025, b, mat(FARBEN.schnittholz, { roughness: 0.8 }), 0, (h / lagen) * (i + 0.5) + 0.012, 0));
+      if (i) g.add(kasten(0.04, 0.025, b, mat(0x8a6a40), 0, (h / lagen) * i, 0));
+    }
   } else if (o.art === 'kunststoffkisten') {
     const lagen = Math.max(1, Math.round(h / 0.25));
     for (let i = 0; i < lagen; i++) g.add(kasten(l - 0.01, h / lagen - 0.01, b - 0.01, mat(FARBEN.kunststoffkisten), 0, (h / lagen) * (i + 0.5), 0));
@@ -376,7 +416,7 @@ function baueObjekt(o, y, status, gewaehlt, deckNachMinus = false) {
     const geo = o.form === 'zylinder' ? new THREE.CylinderGeometry(l / 2 + 0.01, l / 2 + 0.01, h + 0.02, 24) : new THREE.BoxGeometry(l + 0.02, h + 0.02, b + 0.02);
     const umriss = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), linie(gewaehlt ? 0xffc400 : status ? 0x2f9d55 : 0xd2382c));
     geo.dispose();
-    umriss.position.y = o.art === 'sperrbalken' ? 0.9 : h / 2;
+    umriss.position.y = istBalken(o) ? (o.art === 'klemmbalken' ? 1.2 : 0.9) : h / 2;
     g.add(umriss);
   }
   if (gewaehlt) {
@@ -992,7 +1032,7 @@ renderer.setAnimationLoop(() => {
 let geplant = false;
 function aktualisiere() {
   zustand.gurte = zustand.gurte.filter((g) => !g.ziel || objekt(g.ziel));
-  for (const o of zustand.objekte) if (o.art === 'sperrbalken') Object.assign(o, { z: 0, b: fahrzeug().breite, drehung: 0 });
+  for (const o of zustand.objekte) if (istBalken(o)) Object.assign(o, { z: 0, b: fahrzeug().breite, drehung: 0 });
   ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
   achs = pruefeAchslasten({ objekte: zustand.objekte, fahrzeug: fahrzeug() });
   reihen = ladereihen(ergebnis.ergebnisse.map((e) => e.einheit));
@@ -1036,8 +1076,8 @@ function einheitName(e) {
 function objektStatus(o) {
   const e = ergebnis.ergebnisse.find((x) => x.einheit.mitglieder.some((m) => m.id === o.id));
   if (!e) {
-    if (o.art === 'staupolster') return ergebnis.hinweise.some((h) => h.art === 'lose' && h.id === o.id) ? { ok: false, text: '✗ nicht eingeklemmt: in eine Lücke stellen' } : { ok: true, text: '✓ füllt die Lücke (Formschluss)' };
-    if (o.art === 'sperrbalken') {
+    if (istLueckenfueller(o)) return ergebnis.hinweise.some((h) => h.art === 'lose' && h.id === o.id) ? { ok: false, text: '✗ nicht eingeklemmt: in eine Lücke stellen' } : { ok: true, text: '✓ füllt die Lücke (Formschluss)' };
+    if (istBalken(o)) {
       const last = (ergebnis.balkenLast.get(o.id) ?? 0) / 10;
       return last > (o.lc ?? 800) + 1e-6 ? { ok: false, text: `✗ überlastet: ${zahl(last, 0)} von ${zahl(o.lc ?? 800, 0)} daN` } : { ok: true, text: last > 0 ? `✓ hält ${zahl(last, 0)} von ${zahl(o.lc ?? 800, 0)} daN` : 'hält nichts: direkt an die Ladung setzen' };
     }
@@ -1229,9 +1269,9 @@ function zeigeLeiste() {
     $('pad').classList.remove('nur-laengs');
     $('leiste-knoepfe').classList.add('vier');
     const band = bandPalette(zustand.objekte, ergebnis.lage, o);
-    if (o.typ === 'fuell') $('leiste-knoepfe').innerHTML = (o.art === 'staupolster' ? knopf('anwand', '⇧', 'An Wand') + knopf('mitte', '⇹', 'Mitte') : '')
+    if (o.typ === 'fuell') $('leiste-knoepfe').innerHTML = (istLueckenfueller(o) ? knopf('anwand', '⇧', 'An Wand') + knopf('mitte', '⇹', 'Mitte') : '')
       + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('kopieren', '⧉', 'Kopieren') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
-    else $('leiste-knoepfe').innerHTML = knopf('anwand', '⇧', 'An Wand') + knopf('mitte', '⇹', 'Mitte') + knopf('drehen', '⟳', 'Drehen', o.form === 'zylinder' || o.art === 'sperrbalken' ? 'disabled' : '')
+    else $('leiste-knoepfe').innerHTML = knopf('anwand', '⇧', 'An Wand') + knopf('mitte', '⇹', 'Mitte') + knopf('drehen', '⟳', 'Drehen', o.form === 'zylinder' || istBalken(o) ? 'disabled' : '')
       + (band ? knopf('verband', '▥', band.verbaendert ? 'Band lösen' : 'Verbändern', band.verbaendert ? 'class="an"' : '')
         : o.art === 'europalette' ? knopf('hochkant', o.hochkant ? '⤓' : '⤒', o.hochkant ? 'Hinlegen' : 'Hochkant', traegtLast(o) ? 'disabled title="Erst die Ladung herunternehmen"' : '') : '')
       + knopf('gurt', '⇵', 'Gurt +', o.typ === 'rhm' || o.typ === 'fuell' ? 'disabled' : '') + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('kopieren', '⧉', 'Kopieren') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
@@ -1361,6 +1401,9 @@ function stepper(feld, wert, { schritt, min, max, einheit = '', nk = 2, platzhal
 const feld = (titel, inhalt) => `<div class="feld"><span>${titel}</span>${inhalt}</div>`;
 const fuss = (loeschen = true) => `<div class="fuss">${loeschen ? '<button type="button" class="gefahr" data-blatt="loeschen">Löschen</button>' : ''}<button type="button" data-blatt="fertig">Fertig</button></div>`;
 
+// Zurrmittel-Auswahl (Gurte, Zurrketten) für LC
+const lcChips = (g, feld) => `<div class="chips" style="margin-top:6px">${ZURRMITTEL_DIREKT.map((t) => `<button type="button" data-zm="${t.id}" data-feld="${feld}" class="${t.lc === g.lc ? 'an' : ''}">${t.name} · ${t.lc} daN</button>`).join('')}</div>`;
+
 // Alle Fugen unter dem Teil bis zur Ladefläche mit Reibbeiwert; die schwächste zählt (verbänderte nicht)
 function fugenListe(o) {
   const lage = ergebnis.lage, tr = (a) => lage.get(a.id)?.traeger ?? null;
@@ -1399,7 +1442,7 @@ function oeffneObjektBlatt() {
   const masze = o.form === 'rohr'
     ? feld('Maße in m (Länge · Durchmesser)', `<div class="drei" style="grid-template-columns:1fr 1fr">${stepper('l', o.l, { ...m, schritt: 0.5, max: 18 })}${stepper('rohrd', o.b, m)}</div>`)
       + feld('Lagerung', `<div class="chips"><button type="button" data-keile class="${o.keile ? 'an' : ''}">auf Kanthölzern mit Keilen</button></div><p class="werte">${o.keile ? 'Keile verhindern das Rollen.' : 'Ohne Keile rollt das Rohr quer zu seiner Achse: dann hält nur Formschluss oder eine Zurrung, z. B. Buchtlashing.'}</p>`)
-    : o.hochkant || o.art === 'sperrbalken' ? '' : zyl
+    : o.hochkant || istBalken(o) ? '' : zyl
     ? feld('Maße in m (Durchmesser · Höhe)', `<div class="drei" style="grid-template-columns:1fr 1fr">${stepper('durchmesser', o.l, m)}${stepper('h', o.h, m)}</div>`)
     : o.typ === 'rhm'
       ? feld('Maße in m (Länge · Breite)', `<div class="drei" style="grid-template-columns:1fr 1fr">${stepper('l', o.l, m)}${stepper('b', o.b, m)}</div>`)
@@ -1415,8 +1458,8 @@ function oeffneObjektBlatt() {
     stehtAuf = feld('Unterlage (von oben nach unten)', `<div class="chips">${wahl.map(([k, t]) => `<button type="button" data-unterlage="${k}" class="${u.art === k ? 'an' : ''}" ${gesperrt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${notiz}${fugenListe(o)}`);
   }
   let mehr = '';
-  if (o.art === 'sperrbalken') mehr = feld('Zulässige Kraft LC', stepper('lc', o.lc ?? 800, { schritt: 50, min: 100, max: 5000, einheit: 'daN', nk: 0 })) + '<p class="werte">Steht auf dem Etikett bzw. in der Herstellerangabe. Der Balken sitzt in den Seitenschienen über die ganze Breite.</p>';
-  else if (o.art === 'staupolster') mehr = '<p class="werte">Staupolster in die Lücke stellen (Stirnwand, Ladung oder Sperrbalken auf beiden Seiten). Länge = Breite der Lücke, übliche Staupolster füllen bis etwa 30 cm.</p>';
+  if (istBalken(o)) mehr = feld('Zulässige Kraft LC', stepper('lc', o.lc ?? 800, { schritt: 50, min: 100, max: 5000, einheit: 'daN', nk: 0 })) + '<p class="werte">Steht auf dem Etikett bzw. in der Herstellerangabe. Der Balken sitzt in den Seitenschienen über die ganze Breite.</p>';
+  else if (istLueckenfueller(o)) mehr = '<p class="werte">Staupolster in die Lücke stellen (Stirnwand, Ladung oder Sperrbalken auf beiden Seiten). Länge = Breite der Lücke, übliche Staupolster füllen bis etwa 30 cm.</p>';
   else if (o.typ !== 'rhm' && !o.hochkant) {
     const auto = fugenReibung({ ...o, mu: 0 }, ergebnis.lage.get(o.id).traeger);
     const material = o.typ === 'ladung'
@@ -1450,7 +1493,7 @@ function oeffneKopfBlatt() {
   oeffneBlatt(`<h3 id="blatt-titel">Kopfschlinge</h3><div class="lage" id="blatt-lage"></div>
     ${feld('Seite der Ladung', `<div class="chips"><button type="button" data-seite="hinten" class="${g.seite === 'hinten' ? 'an' : ''}">hinten (hält nach hinten)</button><button type="button" data-seite="vorne" class="${g.seite === 'vorne' ? 'an' : ''}">vorne (hält nach vorne)</button></div>`)}
     <div class="drei" style="grid-template-columns:1fr 1fr">
-      ${feld('Zurrkraft LC', stepper('lc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }))}
+      ${feld('Zurrkraft LC', stepper('lc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'lc'))}
       ${feld('Zurrpunkte entfernt', stepper('zurrabstand', g.abstand, { schritt: 0.05, min: 0.2, max: 8, einheit: 'm', nk: 2 }))}
     </div>
     <p class="werte">Gerechnet als Direktzurren: je Schenkel LC · (cos α · cos β + 0,75 · μ · sin α). Je weiter die Zurrpunkte entfernt sind, desto flacher und wirksamer zieht die Schlinge.</p>
@@ -1470,7 +1513,7 @@ function oeffneDirektBlatt() {
       ${feld('Zurrpunkt am Rahmen', `<div class="chips" style="margin-bottom:6px"><button type="button" data-ankerseite="l" class="${g.ankerSeite === 'l' ? 'an' : ''}">linker Rahmen</button><button type="button" data-ankerseite="r" class="${g.ankerSeite === 'r' ? 'an' : ''}">rechter Rahmen</button></div>
         ${stepper('ankerab', L / 2 - g.ankerX, { schritt: 0.5, min: 0.25, max: L - 0.25, einheit: 'm ab Stirnwand', nk: 2 })}`)}
       <div class="drei" style="grid-template-columns:1fr 1fr">
-        ${feld('Zurrkraft LC', stepper('dlc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }))}
+        ${feld('Zurrkraft LC', stepper('dlc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'dlc'))}
         ${feld('Höhe an der Ladung', stepper('anschlag', g.anschlag, { schritt: 0.05, min: 0.05, max: ziel ? +(ergebnis.lage.get(ziel.id).y + ziel.h).toFixed(2) : 4, einheit: 'm', nk: 2 }))}
       </div>
       <p class="werte">Die Zurrpunkte am Rahmen liegen alle 50 cm. Pfeile ▲▼ in der Leiste oder Ziehen springen zum nächsten Zurrpunkt. Je Gurt gilt LC · (cos α · cos β + 0,75 · μ · sin α); ein Gurt hält nur in die Richtung, in die er zieht.</p>
@@ -1479,7 +1522,7 @@ function oeffneDirektBlatt() {
   }
   oeffneBlatt(`<h3 id="blatt-titel">${ZURRART[g.variante]}</h3><div class="lage" id="blatt-lage"></div>
     <div class="drei" style="grid-template-columns:1fr 1fr">
-      ${feld('Zurrkraft LC', stepper('dlc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }))}
+      ${feld('Zurrkraft LC', stepper('dlc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'dlc'))}
       ${feld('Zurrpunkt am Rahmen', stepper('dabstand', g.abstand, { schritt: 0.05, min: 0, max: 4, einheit: 'm', nk: 2 }))}
     </div>
     ${feld('Höhe des Zurrpunkts an der Ladung', stepper('anschlag', g.anschlag, { schritt: 0.05, min: 0.05, max: ziel ? +(ergebnis.lage.get(ziel.id).y + ziel.h).toFixed(2) : 4, einheit: 'm', nk: 2 }))}
@@ -1496,7 +1539,7 @@ function oeffneBuchtBlatt() {
   oeffneBlatt(`<h3 id="blatt-titel">Buchtlashing</h3><div class="lage" id="blatt-lage"></div>
     ${feld('Verankert am', `<div class="chips"><button type="button" data-buchtseite="l" class="${g.seite === 'l' ? 'an' : ''}">linken Rahmen (hält nach links)</button><button type="button" data-buchtseite="r" class="${g.seite === 'r' ? 'an' : ''}">rechten Rahmen (hält nach rechts)</button></div>`)}
     <div class="drei" style="grid-template-columns:1fr 1fr">
-      ${feld('Zurrkraft LC', stepper('dlc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }))}
+      ${feld('Zurrkraft LC', stepper('dlc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'dlc'))}
       ${feld('Abstand Stirnwand', stepper('abstand', L / 2 - g.x, { schritt: 0.05, min: 0, max: L, einheit: 'm', nk: 2 }))}
     </div>
     ${anzahl > 1 ? `<div class="chips"><button type="button" data-alle class="${alleVierAn ? 'an' : ''}">LC für alle ${anzahl} Schlingen übernehmen</button></div>` : ''}
@@ -1695,6 +1738,12 @@ blattInhalt.addEventListener('click', (ev) => {
     aendere();
     oeffneObjektBlatt();
     blattInhalt.querySelector('details.mehr').open = true;
+  } else if (el.dataset.zm && g) {
+    // Zurrmittel für Direkt-/Kopf-/Buchtlashing: nur LC übernehmen
+    const t = ZURRMITTEL_DIREKT.find((x) => x.id === el.dataset.zm);
+    if (el.dataset.feld === 'dlc') setzeDirekt(g, 'lc', t.lc); else g.lc = t.lc;
+    aendere();
+    if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneDirektBlatt();
   } else if (el.dataset.gurttyp && g) {
     const t = GURTTYPEN.find((x) => x.id === el.dataset.gurttyp);
     g.stf = t.stf; g.lc = t.lc;
@@ -1791,21 +1840,22 @@ function neuesFuellmittel(art) {
   const sel = gewaehltesObjekt();
   const o = { ...v, id: neueId('o'), drehung: 0, mu: 0, x: 0, z: 0 };
   delete o.info;
-  if (art === 'sperrbalken') o.b = fahrzeug().breite;
+  const balken = BALKEN.includes(art), fueller = LUECKENFUELLER.includes(art);
+  if (balken) o.b = fahrzeug().breite;
   if (sel && sel.typ !== 'rhm' && sel.typ !== 'fuell') {
     const u = vereinigung(bewegGruppe(zustand.objekte, ergebnis.lage, sel).gruppe);
     o.x = Math.round((u.x0 - o.l / 2) * 1000) / 1000;
     // Staupolster füllt bevorzugt eine Lücke vor der Ladung (bis 40 cm)
     const vor = abstandVorne(zustand.objekte, ergebnis.lage, sel, fahrzeug());
-    if (art === 'staupolster' && vor.abstand > 0.03 && vor.abstand <= 0.4) {
+    if (fueller && vor.abstand > 0.03 && vor.abstand <= 0.4) {
       o.l = Math.round(vor.abstand * 1000) / 1000;
       o.x = Math.round((u.x1 + vor.abstand / 2) * 1000) / 1000;
     }
-    o.z = art === 'sperrbalken' ? 0 : Math.round(((u.z0 + u.z1) / 2) * 1000) / 1000;
-    if (art === 'staupolster') o.b = Math.min(1.2, u.z1 - u.z0);
+    o.z = balken ? 0 : Math.round(((u.z0 + u.z1) / 2) * 1000) / 1000;
+    if (fueller) o.b = Math.min(1.2, u.z1 - u.z0);
   } else {
     const p = freieStelle(o.l, o.b) ?? { x: 0, z: 0 };
-    o.x = p.x; o.z = art === 'sperrbalken' ? 0 : p.z;
+    o.x = p.x; o.z = balken ? 0 : p.z;
   }
   zustand.objekte.push(o);
   auswahl = { art: 'objekt', id: o.id };

@@ -35,6 +35,13 @@ export const LADEGUT = [
   { art: 'kunststoffkisten', name: 'Kunststoffkisten, gestapelt', form: 'quader', material: 'kunststoff', masse: 300, l: 1.2, b: 0.8, h: 1.0 },
   { art: 'rohr', name: 'Stahlrohr, liegend', form: 'rohr', material: 'stahl', masse: 1200, l: 6.0, b: 0.5, h: 0.5 },
   { art: 'mauersteine', name: 'Mauersteine, Paket', form: 'quader', material: 'stein', masse: 1000, l: 1.2, b: 0.8, h: 1.0 },
+  { art: 'kartons', name: 'Kartons, foliert', form: 'quader', material: 'papier', masse: 400, l: 1.2, b: 0.8, h: 1.5 },
+  { art: 'saecke', name: 'Säcke (Zement), Palettenlage', form: 'quader', material: 'papier', masse: 1000, l: 1.2, b: 0.8, h: 1.1 },
+  { art: 'bigbag', name: 'Big Bag, Schüttgut', form: 'quader', material: 'kunststoff', masse: 1000, l: 1.0, b: 1.0, h: 1.2 },
+  { art: 'schnittholz', name: 'Schnittholz, Paket', form: 'quader', material: 'holz', masse: 1800, l: 4.0, b: 1.2, h: 0.8 },
+  { art: 'betonplatte', name: 'Betonfertigteil, Platte', form: 'quader', material: 'stein', masse: 1500, l: 2.0, b: 1.0, h: 0.3 },
+  { art: 'maschine', name: 'Maschine auf Holzkufen', form: 'quader', material: 'holz', masse: 2500, l: 1.6, b: 1.0, h: 1.6 },
+  { art: 'kabeltrommel', name: 'Kabeltrommel, liegend', form: 'rohr', material: 'holz', masse: 1200, l: 0.9, b: 1.4, h: 1.4 },
 ];
 
 export const HILFSMITTEL = [
@@ -43,6 +50,23 @@ export const HILFSMITTEL = [
   // Füllmittel: Staupolster (Luftsack) füllt Lücken für den Formschluss; Sperrbalken quer in den Seitenschienen (LC in daN)
   { art: 'staupolster', typ: 'fuell', name: 'Staupolster', form: 'quader', material: 'papier', masse: 2, l: 0.2, b: 1.2, h: 1.2, info: 'füllt Lücken bis etwa 30 cm, gibt Formschluss weiter' },
   { art: 'sperrbalken', typ: 'fuell', name: 'Sperrbalken', form: 'quader', material: 'stahl', masse: 9, l: 0.08, b: 2.48, h: 0.08, lc: 800, info: 'quer in der Seitenschiene, hält vor- oder rückwärts bis LC 800 daN' },
+  { art: 'klemmbalken', typ: 'fuell', name: 'Klemmbalken', form: 'quader', material: 'stahl', masse: 6, l: 0.08, b: 2.48, h: 0.08, lc: 400, info: 'zwischen die Seitenwände geklemmt, hält bis LC 400 daN (Etikett)' },
+  { art: 'kantholz', typ: 'fuell', name: 'Kantholz (Füllholz)', form: 'quader', material: 'holz', masse: 8, l: 0.1, b: 1.2, h: 0.1, info: 'am Boden zwischen Ladung, gibt Formschluss weiter' },
+];
+
+// Füllmittel nach Wirkung: Lücken füllen (Formschluss weitergeben) bzw. quer über die Breite (Anschlag mit LC)
+export const LUECKENFUELLER = ['staupolster', 'kantholz'];
+export const BALKEN = ['sperrbalken', 'klemmbalken'];
+export const istLueckenfueller = (o) => LUECKENFUELLER.includes(o.art);
+export const istBalken = (o) => BALKEN.includes(o.art);
+
+// Zurrmittel für Direktzurren (LC in daN): Gurte und Zurrketten Güteklasse 8 nach EN 12195-3
+export const ZURRMITTEL_DIREKT = [
+  { id: 'gurt25', name: 'Gurt 50 mm', lc: 2500 },
+  { id: 'gurt50', name: 'Gurt 75 mm', lc: 5000 },
+  { id: 'kette8', name: 'Kette 8 mm', lc: 4000 },
+  { id: 'kette10', name: 'Kette 10 mm', lc: 6300 },
+  { id: 'kette13', name: 'Kette 13 mm', lc: 10000 },
 ];
 
 export const GURTTYPEN = [
