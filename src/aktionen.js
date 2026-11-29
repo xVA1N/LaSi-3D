@@ -232,3 +232,32 @@ export function stufeSetzen(objekte, gruppe, wurzel) {
   for (const a of gruppe) { if (stufe) a.stufe = stufe; else delete a.stufe; }
   return stufe;
 }
+
+/**
+ * Ragt eines der Teile `ids` in ein anderes hinein? Aufeinanderstellen (Ladung auf EPAL, RHM oder Ladung) ist erlaubt,
+ * hineinschieben nicht. RHM stößt nur an RHM; Sperr-/Klemmbalken sitzen in ihrer Höhe in den Seitenschienen.
+ * Gibt das erste getroffene Teil zurück oder null.
+ */
+export function ueberschneidung(objekte, ids) {
+  const lage = stapeln(objekte);
+  const hoehe = (o) => {
+    if (o.art === 'sperrbalken') return [0.86, 0.94];
+    if (o.art === 'klemmbalken') return [1.16, 1.24];
+    const y = lage.get(o.id)?.y ?? 0;
+    return [y, y + o.h];
+  };
+  const rand = 0.005;
+  for (const a of objekte) {
+    if (!ids.has(a.id)) continue;
+    const fa = fussabdruck(a), [ya0, ya1] = hoehe(a);
+    for (const b of objekte) {
+      if (ids.has(b.id)) continue;
+      if ((a.typ === 'rhm') !== (b.typ === 'rhm')) continue; // RHM liegt unter allem, stößt nur an RHM
+      const fb = fussabdruck(b), [yb0, yb1] = hoehe(b);
+      const flaeche = fa.x0 < fb.x1 - rand && fb.x0 < fa.x1 - rand && fa.z0 < fb.z1 - rand && fb.z0 < fa.z1 - rand;
+      const hoch = Math.min(ya1, yb1) - Math.max(ya0, yb0) > rand;
+      if (flaeche && hoch) return b;
+    }
+  }
+  return null;
+}

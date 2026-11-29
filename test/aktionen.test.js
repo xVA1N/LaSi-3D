@@ -158,3 +158,16 @@ test('Unterlage: RHM zwischen Ladung und EPAL, RHM oben und unten', async () => 
   assert.equal(unterlage(o, stapeln(o), o[0]).art, 'palette-matte');
   assert.equal(pruefe({ objekte: o, gurte: [], flaeche }).ergebnisse[0].einheit.mu, 0.2); // Kunststoff auf EPAL
 });
+
+test('Nicht ineinander schieben: Überschneidung erkennen, Aufeinanderstellen erlaubt', async () => {
+  const { ueberschneidung } = await import('../src/aktionen.js');
+  const a = kiste('a', 0), b = kiste('b', 1.0); // 1,2 m lang: ragen 0,2 m ineinander
+  assert.equal(ueberschneidung([a, b], new Set(['b']))?.id, 'a');
+  b.x = 1.2;
+  assert.equal(ueberschneidung([a, b], new Set(['b'])), null); // genau aneinander
+  const o = [palette('p', 0), kiste('k', 0.1)];               // Kiste steht auf der EPAL
+  assert.equal(ueberschneidung(o, new Set(['k'])), null);
+  const daneben = [palette('p', 0), kiste('k', 0.9)];         // Mitte neben der EPAL: steht am Boden und ragt hinein
+  assert.equal(ueberschneidung(daneben, new Set(['k']))?.id, 'p');
+  assert.equal(ueberschneidung([matte('m', 0), kiste('k', 0.3)], new Set(['k'])), null); // RHM stört nicht
+});

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { pruefe, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, kopfReihe, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN } from './modell.js';
 import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel, istLueckenfueller, istBalken, LUECKENFUELLER, BALKEN, ZURRMITTEL_DIREKT } from './daten.js';
 import { methoden } from './methoden.js';
-import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
+import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, ueberschneidung, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
 import { pruefeUebermass, GRENZEN } from './uebermass.js';
 import { pruefeAchslasten, lastverteilungsplan } from './achslast.js';
 import { MANOEVER, startzustand, schritt, auswertung } from './fahrt.js';
@@ -700,7 +700,7 @@ function platzAntippen(nr) {
     // leere EPAL dreht sich passend zum Platz, sonst bleibt die Drehung
     if (wurzel.art === 'europalette' && !wurzel.hochkant && gruppe.length === 1) wurzel.drehung = p.drehung;
     const dx = p.x - wurzel.x, dz = p.z - wurzel.z;
-    for (const a of gruppe) { a.x = Math.round((a.x + dx) * 1000) / 1000; a.z = Math.round((a.z + dz) * 1000) / 1000; }
+    ohneUeberschneidung(gruppe, () => { for (const a of gruppe) { a.x = Math.round((a.x + dx) * 1000) / 1000; a.z = Math.round((a.z + dz) * 1000) / 1000; } });
   } else neueEpal(p);
   aendere();
 }
@@ -1361,6 +1361,16 @@ function zeigeLeiste() {
   $('leiste-status').className = status.ok ? 'gut' : 'schlecht';
 }
 
+// Änderung an Teilen nur übernehmen, wenn danach nichts ineinander ragt (war es vorher schon so, nicht blockieren)
+function ohneUeberschneidung(gruppe, aendern) {
+  const ids = new Set(gruppe.map((a) => a.id));
+  const vorher = gruppe.map((a) => ({ a, x: a.x, z: a.z, drehung: a.drehung }));
+  const schonVorher = ueberschneidung(zustand.objekte, ids);
+  aendern();
+  if (schonVorher || !ueberschneidung(zustand.objekte, ids)) return true;
+  for (const v of vorher) Object.assign(v.a, { x: v.x, z: v.z, drehung: v.drehung });
+  return false;
+}
 const SCHRITT = 0.05;
 const traegtLast = (o) => zustand.objekte.some((a) => ergebnis.lage.get(a.id)?.traeger?.id === o.id);
 const direktAbstand = (v) => Math.round(Math.min(Math.max(v, 0), 4) * 100) / 100;
@@ -1376,7 +1386,8 @@ $('pad').addEventListener('click', (ev) => {
   const [quer, laengs] = schub.split(',').map(Number);
   const o = gewaehltesObjekt(), g = gewaehlterGurt();
   if (o) {
-    verschiebe(zustand.objekte, ergebnis.lage, o, laengs * SCHRITT, quer * SCHRITT, fahrzeug());
+    const { gruppe: vorGruppe } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
+    ohneUeberschneidung(vorGruppe, () => verschiebe(zustand.objekte, ergebnis.lage, o, laengs * SCHRITT, quer * SCHRITT, fahrzeug()));
     const { gruppe, wurzel } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
     stufeSetzen(zustand.objekte, gruppe, wurzel);
   }
@@ -1403,14 +1414,16 @@ function fuehreAus(aktion) {
     if (aktion === 'mitte') zentriere(zustand.objekte, ergebnis.lage, o);
     if (aktion === 'verband') { const p = bandPalette(zustand.objekte, ergebnis.lage, o); if (p) p.verbaendert = !p.verbaendert; }
     if (aktion === 'drehen') {
-      // Quer- und Längsmaß tauschen; Teile auf der Einheit drehen mit
-      for (const a of gruppe) {
-        const dx = a.x - wurzel.x, dz = a.z - wurzel.z;
-        a.x = wurzel.x + dz; a.z = wurzel.z + dx;
-        if (a.form !== 'zylinder') a.drehung = a.drehung === 90 ? 0 : 90;
-      }
-      ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
-      verschiebe(zustand.objekte, ergebnis.lage, o, 0, 0, fahrzeug());
+      // Quer- und Längsmaß tauschen; Teile auf der Einheit drehen mit. Ragt sie danach in etwas hinein: nicht drehen.
+      ohneUeberschneidung(gruppe, () => {
+        for (const a of gruppe) {
+          const dx = a.x - wurzel.x, dz = a.z - wurzel.z;
+          a.x = wurzel.x + dz; a.z = wurzel.z + dx;
+          if (a.form !== 'zylinder') a.drehung = a.drehung === 90 ? 0 : 90;
+        }
+        ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
+        verschiebe(zustand.objekte, ergebnis.lage, o, 0, 0, fahrzeug());
+      });
     }
     if (aktion === 'gurt') { oeffneGurtWahl(); return; }
     if (aktion === 'hochkant' && !traegtLast(o)) [o.l, o.b, o.h, o.hochkant] = o.hochkant ? [1.2, 0.8, 0.144, false] : [0.144, 1.2, 0.8, true];
@@ -2178,7 +2191,7 @@ behaelter.addEventListener('pointerdown', (ev) => {
   if (ziel.art === 'objekt') ({ gruppe, wurzel } = bewegGruppe(zustand.objekte, ergebnis.lage, objekt(ziel.id)));
   const yEbene = fahrzeug().hoehe + (wurzel ? ergebnis.lage.get(wurzel.id).y : 0);
   const { punkt } = treffe(ev, yEbene);
-  ziehen = { ziel, wurzel, yEbene, start: punkt, bewegt: false, positionen: new Map(gruppe.map((a) => [a.id, { x: a.x, z: a.z }])), gurtX: ziel.art === 'gurt' ? (gurt(ziel.id).art === 'kopf' || gurt(ziel.id).art === 'direkt' ? gurt(ziel.id).ankerX ?? gurt(ziel.id).abstand : gurt(ziel.id).x) : 0 };
+  ziehen = { ziel, wurzel, yEbene, start: punkt, bewegt: false, schonUeberschnitten: gruppe.length > 0 && !!ueberschneidung(zustand.objekte, new Set(gruppe.map((a) => a.id))), positionen: new Map(gruppe.map((a) => [a.id, { x: a.x, z: a.z }])), gurtX: ziel.art === 'gurt' ? (gurt(ziel.id).art === 'kopf' || gurt(ziel.id).art === 'direkt' ? gurt(ziel.id).ankerX ?? gurt(ziel.id).abstand : gurt(ziel.id).x) : 0 };
   renderer.domElement.setPointerCapture(ev.pointerId);
 }, { capture: true });
 
@@ -2203,9 +2216,19 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   } else {
     const w = ziehen.wurzel, s = ziehen.positionen.get(w.id);
     w.x = s.x + dx; w.z = s.z + dz;
-    einrasten(w, new Set(ziehen.positionen.keys()));
-    const vx = w.x - s.x, vz = w.z - s.z;
-    for (const [id, p] of ziehen.positionen) if (id !== w.id) { const a = objekt(id); a.x = p.x + vx; a.z = p.z + vz; }
+    const ids = new Set(ziehen.positionen.keys());
+    einrasten(w, ids);
+    let vx = w.x - s.x, vz = w.z - s.z;
+    const setze = (x, z) => { for (const [id, p] of ziehen.positionen) { const a = objekt(id); a.x = p.x + x; a.z = p.z + z; } };
+    setze(vx, vz);
+    // nicht in andere Teile hineinschieben: sonst nur längs oder nur quer weiter (an der Kante entlang), sonst stehen bleiben
+    if (!ziehen.schonUeberschnitten && ueberschneidung(zustand.objekte, ids)) {
+      const l = ziehen.letzt ?? { vx: 0, vz: 0 };
+      const frei = [[vx, l.vz], [l.vx, vz], [l.vx, l.vz]].find(([x, z]) => { setze(x, z); return !ueberschneidung(zustand.objekte, ids); }) ?? [l.vx, l.vz];
+      [vx, vz] = frei;
+      setze(vx, vz);
+    }
+    ziehen.letzt = { vx, vz };
   }
   aktualisiereBald();
 });
