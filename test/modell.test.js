@@ -510,19 +510,26 @@ test('LaSi-Netz über Fässern: Gurte über das Netz halten alle Fässer, auch d
   assert.equal(mit.gurte.find((g) => g.id === 'n').getroffen.length, 9);
 });
 
-test('Netzgurte am Netzrand (links und rechts) drücken alle Einheiten unter dem Netz', async () => {
+test('Netzgurte: an den Ecken schräg zur Mitte (halten auch längs), dazwischen gerade', async () => {
   const { pruefe: p } = await import('../src/modell.js');
   const fass = (id, x, z) => ({ id, typ: 'ladung', name: 'Fass', form: 'zylinder', material: 'stahl', masse: 220, l: 0.6, b: 0.6, h: 0.9, x, z, drehung: 0 });
   const objekte = [];
   for (const x of [-0.3, 0.3]) for (const z of [-0.6, 0, 0.6]) objekte.push(fass(`f${x}${z}`, x, z));
   const netz = { id: 'n', art: 'netz', x: 0, z: 0, l: 1.26, b: 1.86 };
   const paar = (id, x) => ({ id, art: 'netzgurt', netz: 'n', x, stf: 500, lc: 2500, zweiRatschen: false });
-  const r = p({ objekte, gurte: [netz, paar('a', -0.58), paar('b', 0.58)], flaeche });
-  const info = r.gurte.find((g) => g.id === 'a');
-  assert.equal(info.getroffen.length, 6);
-  // je Paar: μ · (sin α links + sin α rechts) · F_T, Rand 0,3 m unter der Oberkante, Zurrpunkt außen am Rahmen
-  const sin = 0.6 / Math.hypot(1.305 - 0.93, 0.6);
-  const summe = r.ergebnisse.reduce((s, e) => s + e.richtungen.seitlich.verfahren.nieder.hat, 0);
-  assert.ok(Math.abs(summe - 2 * 0.3 * 2 * sin * 5000) < 1e-6);
+  // nur das mittlere Paar: gerade nach unten, hält nicht längs als Direktzurrung
+  const gerade = p({ objekte, gurte: [netz, paar('m', 0)], flaeche });
+  assert.equal(gerade.gurte[1].ecke, false);
+  assert.equal(gerade.gurte[1].ankerX, 0);
+  const sinM = 0.6 / Math.hypot(1.305 - 0.93, 0.6);
+  const summeM = gerade.ergebnisse.reduce((s, e) => s + e.richtungen.seitlich.verfahren.nieder.hat, 0);
+  assert.ok(Math.abs(summeM - 2 * 0.3 * sinM * 5000) < 1e-6); // je Seite μ · sin α · F_T
+  assert.equal(gerade.ergebnisse[0].richtungen.vorwaerts.verfahren.direkt.hat, 0);
+  // Eckpaare: Zurrpunkt zur Mitte, halten längs als Direktzurrung
+  const ecken = p({ objekte, gurte: [netz, paar('a', -0.58), paar('b', 0.58)], flaeche });
+  const a = ecken.gurte.find((g) => g.id === 'a');
+  assert.equal(a.ecke, true);
+  assert.equal(a.ankerX, 0);
+  assert.ok(ecken.ergebnisse.every((e) => e.richtungen.vorwaerts.verfahren.direkt.hat > 0 && e.richtungen.rueckwaerts.verfahren.direkt.hat > 0));
   assert.match(p({ objekte, gurte: [netz, paar('c', 2)], flaeche }).gurte[1].mangel, /nicht am Netz/);
 });
