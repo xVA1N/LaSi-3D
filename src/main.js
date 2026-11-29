@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { pruefe, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN } from './modell.js';
+import { pruefe, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, kopfReihe, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN } from './modell.js';
 import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel } from './daten.js';
 import { methoden } from './methoden.js';
 import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
@@ -1082,7 +1082,8 @@ function gurtStatusText(g) {
   }
   if (g.art === 'kopf') {
     if (!info?.getroffen.length) return { ok: false, text: '✗ ohne Ladung' };
-    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · β ≈ ${zahl(info.beta, 0)}°${info.lastverteiler ? ' · um EPAL als Lastverteiler' : ''}` };
+    const viele = info.getroffen.length > 1 ? ` · um ${info.getroffen.length} Einheiten` : '';
+    return { ok: true, text: `α ≈ ${zahl(info.winkel, 0)}° · β ≈ ${zahl(info.beta, 0)}°${viele}${info.lastverteiler ? ` · um ${info.lastverteilerAlle.length > 1 ? `${info.lastverteilerAlle.length} EPAL` : 'EPAL'} als Lastverteiler` : ''}` };
   }
   if (!info?.getroffen.length) return { ok: false, text: '✗ liegt auf keiner Ladung' };
   const gekappt = g.stf > g.lc / 2 ? ` · gerechnet mit ${rechenkraftDaN(g)} daN` : '';
@@ -1584,17 +1585,23 @@ function oeffneGurtWahl() {
 function neueKopfschlinge(o, seite) {
   const e = einheitVon(o);
   if (!e) return;
+  // die Schlinge läuft um die ganze Reihe nebeneinander stehender, bündiger Einheiten
+  const { reihe, flaeche: stirn } = kopfReihe(e.einheit, ergebnis.ergebnisse.map((x) => x.einheit), seite);
   const platz = methoden(zustand, flaeche(), o.id).verteiler;
   if (verteilerAn && platz.ok && platz[seite]) {
-    const k = kopfLage({ seite, abstand: 1 }, e.einheit, zustand.objekte.filter((p) => p.typ === 'palette' && p.hochkant), fahrzeug());
-    if (!k.lastverteiler) {
-      const { f } = e.einheit;
-      const breit = f.z1 - f.z0 >= 0.95 ? 1.2 : 0.8;
+    const hochkant = () => zustand.objekte.filter((p) => p.typ === 'palette' && p.hochkant);
+    const B = fahrzeug().breite;
+    const xFlaeche = seite === 'hinten' ? stirn.f.x0 - 0.072 : stirn.f.x1 + 0.072;
+    // je Einheit eine hochkant gestellte EPAL, wo noch keine anliegt und sie sich nicht mit einer anderen überschneidet
+    for (const x of reihe) {
+      const k = kopfLage({ seite, abstand: 1 }, { ...x, f: { ...x.f, x0: stirn.f.x0, x1: stirn.f.x1 } }, hochkant(), fahrzeug());
+      if (k.lastverteiler) continue;
+      const breit = x.f.z1 - x.f.z0 >= 0.95 ? 1.2 : 0.8;
+      const z = Math.min(Math.max((x.f.z0 + x.f.z1) / 2, -B / 2 + breit / 2), B / 2 - breit / 2); // nicht über den Rand
+      if (hochkant().some((p) => Math.abs(p.x - xFlaeche) < 0.15 && Math.abs(p.z - z) < (p.b + breit) / 2 - 0.01)) continue;
       zustand.objekte.push({
         ...HILFSMITTEL.find((v) => v.art === 'europalette'), id: neueId('o'), mu: 0, drehung: 0, hochkant: true,
-        l: 0.144, b: breit, h: breit > 1 ? 0.8 : 1.2,
-        x: seite === 'hinten' ? f.x0 - 0.072 : f.x1 + 0.072,
-        z: Math.min(Math.max((f.z0 + f.z1) / 2, -fahrzeug().breite / 2 + breit / 2), fahrzeug().breite / 2 - breit / 2), // nicht über den Rand
+        l: 0.144, b: breit, h: breit > 1 ? 0.8 : 1.2, x: xFlaeche, z,
       });
     }
   }

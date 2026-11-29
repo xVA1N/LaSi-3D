@@ -191,24 +191,52 @@ const istKopf = (g) => g.art === 'kopf';
  * Hochkant stehende Paletten direkt an der Fläche dienen als Lastverteiler; die Schlinge liegt dann um sie.
  * Die beiden Schenkel laufen zu Zurrpunkten am Außenrahmen im Abstand `abstand` von der Fläche.
  */
+/**
+ * Kopfschlinge um mehrere Einheiten: alle, die quer nebeneinander stehen (Lücke bis 5 cm) und deren Stirnfläche
+ * auf der Seite der Schlinge bündig ist (bis 5 cm), auf derselben Höhe. Gibt die Reihe und eine gemeinsame Fläche zurück.
+ */
+export function kopfReihe(e, einheiten, seite) {
+  const hinten = seite !== 'vorne';
+  const flucht = (x) => Math.abs(hinten ? x.f.x0 - e.f.x0 : x.f.x1 - e.f.x1) <= 0.05;
+  const hoehe = (a, b) => Math.min(a.hoehe, b.hoehe) - Math.max(a.y0 ?? 0, b.y0 ?? 0) > 0.05;
+  const reihe = [e], offen = [e];
+  while (offen.length) {
+    const a = offen.pop();
+    for (const n of einheiten) {
+      if (reihe.includes(n) || !flucht(n) || !hoehe(a, n)) continue;
+      const luecke = Math.max(a.f.z0, n.f.z0) - Math.min(a.f.z1, n.f.z1);
+      if (luecke <= 0.05) { reihe.push(n); offen.push(n); }
+    }
+  }
+  if (reihe.length === 1) return { reihe, flaeche: e };
+  const f = {
+    x0: Math.min(...reihe.map((x) => x.f.x0)), x1: Math.max(...reihe.map((x) => x.f.x1)),
+    z0: Math.min(...reihe.map((x) => x.f.z0)), z1: Math.max(...reihe.map((x) => x.f.z1)),
+  };
+  // Schlinge auf halber Höhe der niedrigsten Einheit, damit sie an allen anliegt
+  return { reihe, flaeche: { ...e, f, y0: Math.max(...reihe.map((x) => x.y0 ?? 0)), hoehe: Math.min(...reihe.map((x) => x.hoehe)), mitglieder: reihe.flatMap((x) => x.mitglieder) } };
+}
+
 export function kopfLage(g, einheit, verteiler, flaeche) {
   const L = flaeche.laenge / 2, B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
   const hinten = g.seite !== 'vorne';
   let x = hinten ? einheit.f.x0 : einheit.f.x1;
   const y0 = einheit.y0 ?? 0;
   let z0 = einheit.f.z0, z1 = einheit.f.z1, hoeheFlaeche = einheit.hoehe - y0;
-  let lastverteiler = null;
-  for (const v of verteiler) {
+  // anliegende hochkant stehende EPAL (bei einer Reihe auch mehrere) sind Lastverteiler; die Schlinge liegt um sie
+  const kante = x;
+  const lastverteilerAlle = verteiler.filter((v) => {
     const fv = fussabdruck(v);
-    const anliegend = hinten ? Math.abs(fv.x1 - x) <= 0.03 : Math.abs(fv.x0 - x) <= 0.03;
-    if (anliegend && fv.z0 < z1 && z0 < fv.z1) {
-      lastverteiler = v;
-      x = hinten ? fv.x0 : fv.x1;
-      z0 = Math.min(z0, fv.z0); z1 = Math.max(z1, fv.z1);
-      hoeheFlaeche = Math.min(hoeheFlaeche, v.h);
-      break;
-    }
+    const anliegend = hinten ? Math.abs(fv.x1 - kante) <= 0.03 : Math.abs(fv.x0 - kante) <= 0.03;
+    return anliegend && fv.z0 < einheit.f.z1 && einheit.f.z0 < fv.z1;
+  });
+  for (const v of lastverteilerAlle) {
+    const fv = fussabdruck(v);
+    x = hinten ? Math.min(x, fv.x0) : Math.max(x, fv.x1);
+    z0 = Math.min(z0, fv.z0); z1 = Math.max(z1, fv.z1);
+    hoeheFlaeche = Math.min(hoeheFlaeche, v.h);
   }
+  const lastverteiler = lastverteilerAlle[0] ?? null;
   const y = y0 + hoeheFlaeche / 2; // Schlinge etwa auf halber Höhe der Fläche
   const ankerX = Math.min(Math.max(hinten ? x + g.abstand : x - g.abstand, -L), L);
   const dx = Math.max(Math.abs(ankerX - x), 0.01);
@@ -221,7 +249,7 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
   const faktor = (mu) => schenkel.reduce((s, k) => s + Math.cos(k.alpha) * Math.cos(k.beta) + mu * F_MU_DIREKT * Math.sin(k.alpha), 0);
   const grad = (r) => (r * 180) / Math.PI;
   return {
-    x, y, z0, z1, ankerX, lastverteiler, faktor,
+    x, y, z0, z1, ankerX, lastverteiler, lastverteilerAlle, faktor,
     richtung: hinten ? 'rueckwaerts' : 'vorwaerts',
     winkel: grad((schenkel[0].alpha + schenkel[1].alpha) / 2),
     beta: grad((schenkel[0].beta + schenkel[1].beta) / 2),
@@ -379,25 +407,30 @@ export function pruefe({ objekte, gurte, flaeche }) {
     if (istKopf(g)) {
       const e = einheiten.find((x) => x.mitglieder.some((m) => m.id === g.ziel));
       if (!e) return mangel(g, { id: g.id, art: 'kopf', getroffen: [], winkel: 0 }, 'Kopfschlinge ohne Ladung.');
-      const k = kopfLage(g, e, verteiler, flaeche);
-      const info = { id: g.id, art: 'kopf', getroffen: [e.id], ...k, faktor: undefined };
+      const { reihe, flaeche: stirn } = kopfReihe(e, einheiten, g.seite);
+      const k = kopfLage(g, stirn, verteiler, flaeche);
+      const info = { id: g.id, art: 'kopf', getroffen: reihe.map((x) => x.id), ...k, faktor: undefined };
       const Bz = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
       const weg = [{ x: k.ankerX, y: 0, z: -Bz }, { x: k.x, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z1 }, { x: k.ankerX, y: 0, z: Bz }];
-      const hindernis = durch(weg, mitgliedIds(e, k.lastverteiler?.id));
+      const hindernis = durch(weg, new Set([...reihe.flatMap((x) => x.mitglieder.map((m) => m.id)), ...k.lastverteilerAlle.map((v) => v.id)]));
       if (hindernis) return mangel(g, info, `Kopfschlinge läuft durch ${hindernis.name}.`);
-      // Die Schlinge braucht Platz vor bzw. hinter der Fläche
-      const raum = freiraum(objekte, lage, e, flaeche, g.seite === 'vorne' ? 'vorne' : 'hinten');
+      // Die Schlinge braucht Platz vor bzw. hinter der Fläche, bei jeder Einheit der Reihe
+      const raum = reihe.map((x) => freiraum(objekte, lage, x, flaeche, g.seite === 'vorne' ? 'vorne' : 'hinten')).sort((a, b) => a.abstand - b.abstand)[0];
       if (raum.abstand < LUFT_KOPF) return mangel(g, info, raum.stirnwand ? 'Kopfschlinge an der Stirnwand geht nicht (dort Formschluss).' : `Kein Platz für die Schlinge: ${raum.hindernis.name} steht direkt ${g.seite === 'vorne' ? 'davor' : 'dahinter'}.`);
       const zulKopf = zp.lc * winkelFaktor(zp, k.winkel), lcKopf = Math.min(g.lc, zulKopf);
       info.punkt = punktLast(g, k.ankerX, -1, lcKopf, k.winkel);
       punktLast(g, k.ankerX, 1, lcKopf, k.winkel);
       info.lcWirksam = lcKopf;
-      const b = beitrag.get(e.id);
-      const kraft = lcKopf * 10 * k.faktor(e.mu);
-      b.kopf[k.richtung] += kraft;
-      b.direkt[k.richtung] += kraft;
-      b.quellen[k.richtung].add('kopf');
-      b.gurte.push(g.id);
+      // Haltekraft mit dem kleinsten μ der Reihe, verteilt nach Masse auf die Einheiten
+      const kraft = lcKopf * 10 * k.faktor(Math.min(...reihe.map((x) => x.mu)));
+      const summe = reihe.reduce((s2, x) => s2 + x.masseGesamt, 0);
+      for (const x of reihe) {
+        const b = beitrag.get(x.id), anteil = x.masseGesamt / summe;
+        b.kopf[k.richtung] += kraft * anteil;
+        b.direkt[k.richtung] += kraft * anteil;
+        b.quellen[k.richtung].add('kopf');
+        b.gurte.push(g.id);
+      }
       return info;
     }
     if (g.art === 'bucht') {
@@ -638,7 +671,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
 
   // Hochkant-Paletten sind nur gehalten als Füllmittel (Formschluss) oder als Lastverteiler einer Kopfschlinge
   for (const v of verteiler) {
-    const gehalten = vorne.has(v.id) || hinten.has(v.id) || gurtInfo.some((i) => !i.mangel && i.lastverteiler?.id === v.id);
+    const gehalten = vorne.has(v.id) || hinten.has(v.id) || gurtInfo.some((i) => !i.mangel && i.lastverteilerAlle?.some((x) => x.id === v.id));
     if (!gehalten) hinweise.push({ art: 'lose', id: v.id, text: 'Hochkant stehende Palette ist nicht gesichert: als Füllmittel vor die Ladung oder als Lastverteiler in eine Kopfschlinge stellen.' });
   }
 
