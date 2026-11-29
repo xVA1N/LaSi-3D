@@ -274,7 +274,7 @@ welt.add(ladungGruppe);
 const objektGruppen = new Map(); // Objekt-ID → gezeichnete Gruppe (für die Fahrt-Simulation)
 let anklickbar = [];
 
-const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0, klemmbalken: 0xc9b14a, kantholz: 0xb08452, kartons: 0xc9a46b, saecke: 0xe3dcc6, bigbag: 0xf1f1ec, schnittholz: 0xdcb478, betonplatte: 0xa7a9a6, maschine: 0x3b7d4a, kabeltrommel: 0xb5864f, papierrolle_liegend: 0xe6dcc3, holzkeile: 0x7a5a36 };
+const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0, klemmbalken: 0xc9b14a, kantholz: 0xb08452, kartons: 0xc9a46b, saecke: 0xe3dcc6, bigbag: 0xf1f1ec, schnittholz: 0xdcb478, betonplatte: 0xa7a9a6, maschine: 0x3b7d4a, kabeltrommel: 0xb5864f, papierrolle_liegend: 0xe6dcc3, holzkeile: 0x7a5a36, lasinetz: 0x2e7d32 };
 const css = (farbe) => `#${farbe.toString(16).padStart(6, '0')}`;
 
 // Europalette liegend (dx × dz, 144 mm hoch): 5 Deckbretter und 3 Bodenbretter längs der 1,2-m-Seite,
@@ -629,7 +629,7 @@ function zeichne() {
   for (const g of zustand.gurte) {
     const info = ergebnis.gurte.find((i) => i.id === g.id), gew = auswahl?.art === 'gurt' && auswahl.id === g.id;
     const vorher = ladungGruppe.children.length;
-    if (g.art === 'kopf') baueKopf(g, info, gew); else if (g.art === 'direkt') baueDirekt(g, info, gew); else if (g.art === 'bucht') baueBucht(g, info, gew); else baueGurt(g, info, gew);
+    if (g.art === 'netz') baueNetz(g, info, gew); else if (g.art === 'kopf') baueKopf(g, info, gew); else if (g.art === 'direkt') baueDirekt(g, info, gew); else if (g.art === 'bucht') baueBucht(g, info, gew); else baueGurt(g, info, gew);
     for (const k of ladungGruppe.children.slice(vorher)) k.userData.gurt = g.id; // Teile des Gurts merken
   }
   if (anzeige.reihen) baueReihen();
@@ -1170,6 +1170,11 @@ function gurtStatus(g) {
 }
 function gurtStatusText(g) {
   const info = ergebnis.gurte.find((i) => i.id === g.id);
+  if (g.art === 'netz') {
+    if (info?.mangel) return { ok: false, text: `✗ ${info.mangel}` };
+    const darueber = ergebnis.gurte.filter((i) => i.netz === g.id && !i.mangel).length;
+    return darueber ? { ok: true, text: `✓ deckt ${info.getroffen.length} Einheiten · ${darueber} ${darueber === 1 ? 'Gurt' : 'Gurte'} über dem Netz` } : { ok: false, text: `deckt ${info.getroffen.length} Einheiten · noch keine Gurte darüber („Gurt +“)` };
+  }
   if (info?.mangel) return { ok: false, text: `✗ Zurrmittel mangelhaft: ${info.mangel}` };
   if (g.art === 'bucht') {
     if (!info?.getroffen.length) return { ok: false, text: '✗ ohne Ladung' };
@@ -1339,12 +1344,13 @@ function zeigeLeiste() {
   } else {
     status = gurtStatus(g);
     const mittel = zurrmittel(g) ? ` · ${zurrmittel(g).name}` : '';
-    $('leiste-titel').textContent = g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
+    $('leiste-titel').textContent = g.art === 'netz' ? `LaSi-Netz · ${zahl(g.l, 2)} × ${zahl(g.b, 2)} m` : g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
       : g.art === 'direkt' ? `${ZURRART[g.variante]}${mittel} · LC ${zahl(g.lc, 0)} daN`
       : g.art === 'bucht' ? `Buchtlashing${mittel} · LC ${zahl(g.lc, 0)} daN` : `Zurrgurt · ${zahl(g.stf, 0)} daN`;
     $('pad').classList.add('nur-laengs');
     $('leiste-knoepfe').classList.remove('vier');
-    $('leiste-knoepfe').innerHTML = knopf('bearbeiten', '✎', 'Bearbeiten') + (g.art === 'kopf' || g.art === 'direkt' || g.art === 'bucht' ? '' : knopf('kopieren', '⧉', 'Kopieren')) + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
+    if (g.art === 'netz') $('leiste-knoepfe').innerHTML = knopf('netzgurt', '⇵', 'Gurt +') + knopf('bearbeiten', '✎', 'Bearbeiten') + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
+    else $('leiste-knoepfe').innerHTML = knopf('bearbeiten', '✎', 'Bearbeiten') + (g.art === 'kopf' || g.art === 'direkt' || g.art === 'bucht' ? '' : knopf('kopieren', '⧉', 'Kopieren')) + knopf('loeschen', '🗑', 'Löschen', 'class="rot"');
   }
   $('leiste-status').textContent = status.text;
   $('leiste-status').className = status.ok ? 'gut' : 'schlecht';
@@ -1385,7 +1391,7 @@ $('leiste-knoepfe').addEventListener('click', (ev) => {
 function fuehreAus(aktion) {
   const o = gewaehltesObjekt(), g = gewaehlterGurt();
   const L = fahrzeug().laenge;
-  if (aktion === 'bearbeiten') { if (o) oeffneObjektBlatt(); else if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'direkt') oeffneDirektBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneGurtBlatt(); return; }
+  if (aktion === 'bearbeiten') { if (o) oeffneObjektBlatt(); else if (g.art === 'netz') oeffneNetzBlatt(); else if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'direkt') oeffneDirektBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneGurtBlatt(); return; }
   if (o) {
     const { wurzel, gruppe } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
     if (aktion === 'anwand') anWand(zustand.objekte, ergebnis.lage, o, fahrzeug());
@@ -1430,6 +1436,16 @@ function fuehreAus(aktion) {
       auswahl = null;
     }
   } else if (g) {
+    if (aktion === 'netzgurt' && g.art === 'netz') {
+      // Niederzurrgurt über das Netz an eine freie Stelle innerhalb des Netzes
+      const x = freierGurtX(zustand.gurte.filter((k) => k.art == null), { x0: g.x - g.l / 2, x1: g.x + g.l / 2 });
+      const typ = GURTTYPEN.find((t) => t.id === 'langhebel');
+      const n = { id: neueId('g'), x, stf: typ.stf, lc: typ.lc, zweiRatschen: false };
+      zustand.gurte.push(n);
+      schliesseBlatt();
+      aendere();
+      return;
+    }
     if (aktion === 'kopieren') {
       const k = { ...g, id: neueId('g'), x: Math.max(g.x - 0.3, -L / 2) };
       zustand.gurte.push(k);
@@ -1769,6 +1785,8 @@ function setzeWert(name, v) {
   } else if (g) {
     if (name === 'abstand') g.x = Math.round((fahrzeug().laenge / 2 - v) * 1000) / 1000;
     else if (name === 'zurrabstand') g.abstand = kopfAbstand(v);
+    else if (name === 'nl') g.l = v;
+    else if (name === 'nb') g.b = v;
     else if (name === 'kopfhoehe') { const hf = ergebnis.gurte.find((i) => i.id === g.id)?.flaecheHoehe ?? 1; g.hoehe = Math.min(Math.max(v / hf, 0.1), 0.95); }
     else if (name === 'dlc') setzeDirekt(g, 'lc', v);
     else if (name === 'dabstand') setzeDirekt(g, 'abstand', direktAbstand(v));
@@ -1878,6 +1896,7 @@ blattInhalt.addEventListener('click', (ev) => {
     if (art === 'europalette') $('palette-neu').click();
     else if (art === 'rhm') $('rhm-neu').click();
     else if (art === 'holzkeile') setzeKeile();
+    else if (art === 'lasinetz') setzeNetz();
     else neuesFuellmittel(art);
   } else if (el.dataset.ladegut) {
     schliesseBlatt();
@@ -1909,6 +1928,61 @@ function oeffneHilfsmittel() {
     <p class="werte">${sel && sel.typ !== 'rhm' && sel.typ !== 'fuell' ? 'Staupolster und Sperrbalken kommen direkt hinter die ausgewählte Ladung.' : 'Tipp: erst Ladung antippen, dann kommen Staupolster und Sperrbalken direkt dahinter.'}</p>
     ${fuss(false)}`);
 }
+// LaSi-Netz über die ausgewählte Ladung und alles, was dicht daneben steht (ähnliche Höhe)
+function setzeNetz() {
+  const sel = gewaehltesObjekt();
+  const start = sel && einheitVon(sel)?.einheit;
+  if (!start) {
+    oeffneBlatt(`<h3 id="blatt-titel">LaSi-Netz</h3><p class="werte">Erst Ladung antippen (z. B. ein Fass). Das Netz kommt über sie und alles, was dicht daneben steht.</p>${fuss(false)}`);
+    return;
+  }
+  const alle = ergebnis.ergebnisse.map((x) => x.einheit).filter((e) => !e.oben.length);
+  const nah = (a, b) => {
+    const gx = Math.max(a.f.x0, b.f.x0) - Math.min(a.f.x1, b.f.x1), gz = Math.max(a.f.z0, b.f.z0) - Math.min(a.f.z1, b.f.z1);
+    return gx <= 0.08 && gz <= 0.08 && Math.abs(a.hoehe - b.hoehe) <= 0.4;
+  };
+  const gruppe = [start], offen = [start];
+  while (offen.length) { const a = offen.pop(); for (const n of alle) if (!gruppe.includes(n) && nah(a, n)) { gruppe.push(n); offen.push(n); } }
+  const x0 = Math.min(...gruppe.map((e) => e.f.x0)), x1 = Math.max(...gruppe.map((e) => e.f.x1));
+  const z0 = Math.min(...gruppe.map((e) => e.f.z0)), z1 = Math.max(...gruppe.map((e) => e.f.z1));
+  const r = (v) => Math.round(v * 100) / 100;
+  const g = { id: neueId('g'), art: 'netz', x: r((x0 + x1) / 2), z: r((z0 + z1) / 2), l: r(x1 - x0 + 0.06), b: r(z1 - z0 + 0.06) };
+  zustand.gurte.push(g);
+  auswahl = { art: 'gurt', id: g.id };
+  aendere();
+}
+function oeffneNetzBlatt() {
+  const g = gewaehlterGurt();
+  if (!g) return;
+  oeffneBlatt(`<h3 id="blatt-titel">LaSi-Netz</h3><div class="lage" id="blatt-lage"></div>
+    <div class="drei" style="grid-template-columns:1fr 1fr">
+      ${feld('Länge', stepper('nl', g.l, { schritt: 0.1, min: 0.4, max: 13.6, einheit: 'm', nk: 2 }))}
+      ${feld('Breite', stepper('nb', g.b, { schritt: 0.1, min: 0.4, max: 2.6, einheit: 'm', nk: 2 }))}
+    </div>
+    <p class="werte">Das Netz hält alle Einheiten darunter als Block zusammen, auch zur Seite. Niederzurrgurte über dem Netz drücken über das Netz auf alle Einheiten darunter, verteilt nach Masse. Allein sichert das Netz nichts: Gurte über das Netz spannen („Gurt +“). Nach Norm wird je Verfahren gerechnet, nicht gemischt.</p>
+    ${fuss()}`);
+}
+// Netz: Maschen über die Oberseite, an den Rändern ein Stück herunter
+function baueNetz(g, info, gewaehlt) {
+  const H = fahrzeug().hoehe, y = H + (info.oben || 0) + 0.012, haeng = 0.3;
+  const m = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(FARBEN.lasinetz, { roughness: 0.7 });
+  const x0 = g.x - g.l / 2, x1 = g.x + g.l / 2, z0 = g.z - g.b / 2, z1 = g.z + g.b / 2, d = 0.012, w = 0.018, a = 0.2;
+  for (let x = x0; x <= x1 + 1e-6; x += Math.max(a, 0.01)) {
+    ladungGruppe.add(kasten(w, d, g.b, m, x, y, g.z));
+    for (const z of [z0, z1]) ladungGruppe.add(kasten(w, haeng, d, m, x, y - haeng / 2, z));
+  }
+  for (let z = z0; z <= z1 + 1e-6; z += a) {
+    ladungGruppe.add(kasten(g.l, d, w, m, g.x, y, z));
+    for (const x of [x0, x1]) ladungGruppe.add(kasten(d, haeng, w, m, x, y - haeng / 2, z));
+  }
+  for (const z of [z0, z1]) ladungGruppe.add(kasten(g.l, 0.04, d, m, g.x, y - haeng, z)); // Randband
+  for (const x of [x0, x1]) ladungGruppe.add(kasten(d, 0.04, g.b, m, x, y - haeng, g.z));
+  const t = kasten(g.l, 0.05, g.b, unsichtbar, g.x, y, g.z);
+  t.userData.ziel = { art: 'gurt', id: g.id };
+  anklickbar.push(t);
+  ladungGruppe.add(t);
+}
+
 // Holzkeile unter liegende Rollen: unter die ausgewählte, sonst unter alle ohne Keile
 function setzeKeile() {
   const sel = gewaehltesObjekt();

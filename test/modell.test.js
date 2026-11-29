@@ -492,3 +492,20 @@ test('Kopflashing: falsch herum gespannt und Ladung obendrauf sind mangelhaft', 
   const oben = p({ objekte: [kiste('k'), kiste('o')], gurte: [{ ...g, abstand: 1.5 }], flaeche });
   assert.match(oben.gurte[0].mangel, /weitere Ladung/);
 });
+
+test('LaSi-Netz über Fässern: Gurte über das Netz halten alle Fässer, auch die in der Mitte', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const fass = (id, x, z) => ({ id, typ: 'ladung', name: 'Fass', form: 'zylinder', material: 'stahl', masse: 220, l: 0.6, b: 0.6, h: 0.9, x, z, drehung: 0 });
+  // 3 × 3 Fässer
+  const objekte = [];
+  for (const x of [-0.6, 0, 0.6]) for (const z of [-0.6, 0, 0.6]) objekte.push(fass(`f${x}${z}`, x, z));
+  objekte.find((o) => o.id === 'f00').h = 0.8; // mittleres Fass etwas niedriger: der Gurt allein berührt es nicht
+  const gurte = [-0.6, 0, 0.6].map((x, i) => ({ id: `g${i}`, x, stf: 500, lc: 2500, zweiRatschen: false }));
+  const ohne = p({ objekte, gurte, flaeche });
+  const netz = { id: 'n', art: 'netz', x: 0, z: 0, l: 1.9, b: 1.9 };
+  const mit = p({ objekte, gurte: [netz, ...gurte], flaeche });
+  const hat = (r, id) => r.ergebnisse.find((e) => e.id === id).richtungen.seitlich.hat;
+  assert.equal(hat(ohne, 'f00'), 0); // Mitte ohne Netz: kein Gurt drückt
+  assert.ok(hat(mit, 'f00') > 0);
+  assert.equal(mit.gurte.find((g) => g.id === 'n').getroffen.length, 9);
+});

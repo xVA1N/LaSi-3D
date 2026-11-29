@@ -54,6 +54,7 @@ export const HILFSMITTEL = [
   { art: 'klemmbalken', typ: 'fuell', name: 'Klemmbalken', form: 'quader', material: 'stahl', masse: 6, l: 0.08, b: 2.48, h: 0.08, lc: 400, info: 'zwischen die Seitenwände geklemmt, hält bis LC 400 daN (Etikett)' },
   // Holzkeile sind kein eigenes Teil: sie kommen unter eine liegende Rolle und verhindern das Rollen
   { art: 'holzkeile', typ: 'zubehoer', name: 'Holzkeile', info: 'unter liegende Rollen (Rohr, Kabeltrommel, Papierrolle liegend): verhindern das Wegrollen' },
+  { art: 'lasinetz', typ: 'zubehoer', name: 'LaSi-Netz', info: 'über eine Gruppe (z. B. Fässer): hält sie zusammen, Gurte über dem Netz halten alle' },
   { art: 'kantholz', typ: 'fuell', name: 'Kantholz (Füllholz)', form: 'quader', material: 'holz', masse: 8, l: 0.1, b: 1.2, h: 0.1, info: 'am Boden zwischen Ladung, gibt Formschluss weiter' },
 ];
 

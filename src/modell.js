@@ -416,7 +416,20 @@ export function pruefe({ objekte, gurte, flaeche }) {
     return { last, zul, faktor, theta: 90 - alpha };
   };
   const mitgliedIds = (e, ...mehr) => new Set([...e.mitglieder.map((m) => m.id), ...mehr.filter(Boolean)]);
+  // LaSi-Netze: decken alle Einheiten ab, deren Mitte unter dem Netz liegt (nur die oberste Lage zählt als bedeckt)
+  const netze = gurte.filter((g) => g.art === 'netz').map((n) => {
+    const r = { x0: n.x - n.l / 2, x1: n.x + n.l / 2, z0: n.z - n.b / 2, z1: n.z + n.b / 2 };
+    const drin = (e) => { const cx = (e.f.x0 + e.f.x1) / 2, cz = (e.f.z0 + e.f.z1) / 2; return cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1; };
+    const einheitenUnter = einheiten.filter((e) => drin(e) && !e.oben.length);
+    return { n, r, einheiten: einheitenUnter, oben: einheitenUnter.length ? Math.max(...einheitenUnter.map((e) => e.hoehe)) : 0 };
+  });
   const gurtInfo = gurte.map((g) => {
+    if (g.art === 'netz') {
+      const netz = netze.find((x) => x.n === g);
+      const info = { id: g.id, art: 'netz', getroffen: netz.einheiten.map((e) => e.id), oben: netz.oben, ...netz.r };
+      if (!netz.einheiten.length) return mangel(g, info, 'Netz liegt auf keiner Ladung.');
+      return info;
+    }
     if (istKopf(g)) {
       const e = einheiten.find((x) => x.mitglieder.some((m) => m.id === g.ziel));
       if (!e) return mangel(g, { id: g.id, art: 'kopf', getroffen: [], winkel: 0 }, 'Kopfschlinge ohne Ladung.');
@@ -491,7 +504,11 @@ export function pruefe({ objekte, gurte, flaeche }) {
       b.gurte.push(g.id);
       return info;
     }
-    const gl = gurtLage(g, einheiten, B);
+    // Über einem Netz liegt der Gurt auf dem Netz – auch zwischen zwei Reihen trägt das Netz
+    const netzX = netze.find((x) => g.x > x.r.x0 && g.x < x.r.x1 && x.einheiten.length);
+    const basis = netzX ? einheiten.map((e) => (netzX.einheiten.includes(e) ? { ...e, f: { ...e.f, x0: netzX.r.x0, x1: netzX.r.x1 } } : e)) : einheiten;
+    const gl0 = gurtLage(g, basis, B);
+    const gl = { ...gl0, getroffen: gl0.getroffen.map((x) => einheiten.find((e) => e.id === x.id)) };
     const info = { id: g.id, winkel: gl.winkel, getroffen: gl.getroffen.map((e) => e.id), hoehe: gl.hoehe ?? 0, z0: gl.z0, z1: gl.z1, weg: gl.weg };
     if (!gl.getroffen.length) return mangel(g, info, 'Gurt liegt auf keiner Ladung.');
     const weg = gl.weg.map(([z, y]) => ({ x: g.x, y, z }));
@@ -510,6 +527,23 @@ export function pruefe({ objekte, gurte, flaeche }) {
     if (rechenkraftDaN(g) > info.punkt.zul + 1e-9) return mangel(g, info, `Vorspannkraft ${rechenkraftDaN(g)} daN ist mehr, als der Zurrpunkt hält (${Math.round(info.punkt.zul)} daN).`);
     const ft = rechenkraftDaN(g) * 10; // N
     const k = g.zweiRatschen ? K_FAKTOR.zweiSpannelemente : K_FAKTOR.einSpannelement;
+    // Liegt der Gurt über einem Netz, verteilt das Netz die Kraft auf alle Einheiten darunter (nach Masse)
+    const netz = netze.find((x) => g.x > x.r.x0 && g.x < x.r.x1 && gl.getroffen.some((e) => x.einheiten.includes(e)));
+    if (netz) {
+      info.netz = netz.n.id;
+      info.getroffen = netz.einheiten.map((e) => e.id);
+      const summe = netz.einheiten.reduce((s2, e) => s2 + e.masseGesamt, 0);
+      for (const oben of netz.einheiten) {
+        const anteil = oben.masseGesamt / summe;
+        for (const e of [oben, ...darunter(oben)]) {
+          const b = beitrag.get(e.id);
+          b.reib += k * e.mu * gl.sinAlpha * ft * anteil;
+          b.kipp += ft * (e.basis.lz) * gl.sinAlpha * anteil;
+          if (!b.gurte.includes(g.id)) b.gurte.push(g.id);
+        }
+      }
+      return info;
+    }
     for (const oben of gl.getroffen) {
       const anteil = 1 / gl.getroffen.length;
       for (const e of [oben, ...darunter(oben)]) {
@@ -649,6 +683,24 @@ export function pruefe({ objekte, gurte, flaeche }) {
     const ok = RICHTUNGEN.every((r) => richtungen[r].ok) && kippen.seitlich.ok && kippen.laengs.ok;
     return { id: e.id, einheit: e, richtungen, kippen, gurte: b.gurte, ok };
   });
+
+  // Netz: hält die bedeckten Einheiten in alle Richtungen zusammen; gerechnet je Verfahren (nicht gemischt)
+  for (const netz of netze) {
+    const block = ergebnisse.filter((e) => netz.einheiten.some((x) => x.id === e.id));
+    if (block.length < 2) continue;
+    for (const r of RICHTUNGEN) {
+      const offen = block.filter((e) => !e.richtungen[r].formschluss);
+      if (!offen.some((e) => !e.richtungen[r].ok)) continue;
+      let best = null;
+      for (const m of ['nieder', 'direkt']) {
+        const brauch = offen.reduce((s2, x) => s2 + x.richtungen[r].verfahren[m].brauch, 0);
+        const hat = offen.reduce((s2, x) => s2 + (x.richtungen[r].verfahren[m].hat || 0), 0);
+        const auslastung = brauch === 0 ? 0 : hat > 0 ? brauch / hat : Infinity;
+        if (!best || auslastung < best.auslastung) best = { methode: m, brauch, hat, auslastung };
+      }
+      for (const e of offen) if (!e.richtungen[r].ok) Object.assign(e.richtungen[r], { block: { ids: block.map((x) => x.id), netz: true, ...best }, ok: best.auslastung <= 1 + 1e-9 });
+    }
+  }
 
   // Blockverband: Steht eine Einheit in Rutschrichtung direkt an anderen (auch über hochkant EPAL oder Staupolster),
   // schiebt sie diese an. Hält sie allein nicht, zählt die Sicherung aller Einheiten, die sie anschiebt,
