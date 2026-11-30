@@ -57,7 +57,7 @@ let ansicht = 'oben';
 try { ansicht = localStorage.getItem('lasi3d-ansicht') === '3d' ? '3d' : 'oben'; } catch { /* ohne Speicher: Draufsicht */ }
 let zaehler = 0;
 // Anzeige-Schalter (im Browser gespeichert)
-const anzeige = { reihen: true, achsen: true };
+const anzeige = { reihen: true, achsen: true, kette: false };
 try { Object.assign(anzeige, JSON.parse(localStorage.getItem('lasi3d-anzeige') || '{}')); } catch { /* egal */ }
 let zeigeSchwerpunkt = true;
 try { zeigeSchwerpunkt = localStorage.getItem('lasi3d-schwerpunkt') !== 'aus'; } catch { /* egal */ }
@@ -74,6 +74,13 @@ const objekt = (id) => zustand.objekte.find((o) => o.id === id);
 const gurt = (id) => zustand.gurte.find((g) => g.id === id);
 const gewaehltesObjekt = () => (auswahl?.art === 'objekt' ? objekt(auswahl.id) : null);
 const gewaehlterGurt = () => (auswahl?.art === 'gurt' ? gurt(auswahl.id) : null);
+// Ganze Ladereihe ausgewählt: die Einheiten (über ihre unterste Unterlage) und alles darauf
+function reihenGruppe() {
+  if (auswahl?.art !== 'reihe') return [];
+  const ids = new Set();
+  for (const id of auswahl.ids) { const o = objekt(id); if (o) for (const a of bewegGruppe(zustand.objekte, ergebnis.lage, o).gruppe) ids.add(a.id); }
+  return zustand.objekte.filter((o) => ids.has(o.id));
+}
 
 function lade() {
   try {
@@ -86,8 +93,39 @@ function lade() {
     return z;
   } catch { return null; }
 }
+// Verlauf für Rückgängig/Wiederholen: jeder gespeicherte Stand, höchstens 100 Schritte
+const verlauf = { zurueck: [], vor: [], letzter: null };
 function speichere() {
-  try { localStorage.setItem(SPEICHER, JSON.stringify(zustand)); } catch { /* privater Modus: nicht speichern */ }
+  const jetzt = JSON.stringify(zustand);
+  if (verlauf.letzter !== null && jetzt !== verlauf.letzter) {
+    verlauf.zurueck.push(verlauf.letzter);
+    if (verlauf.zurueck.length > 100) verlauf.zurueck.shift();
+    verlauf.vor = [];
+  }
+  verlauf.letzter = jetzt;
+  try { localStorage.setItem(SPEICHER, jetzt); } catch { /* privater Modus: nicht speichern */ }
+  zeigeVerlauf();
+}
+function zeigeVerlauf() {
+  const z = document.getElementById('rueckgaengig'), v = document.getElementById('wiederholen');
+  if (z) z.disabled = !verlauf.zurueck.length;
+  if (v) v.disabled = !verlauf.vor.length;
+}
+// Einen Schritt zurück bzw. wieder vor
+function springe(richtung) {
+  const von = richtung < 0 ? verlauf.zurueck : verlauf.vor, nach = richtung < 0 ? verlauf.vor : verlauf.zurueck;
+  if (!von.length) return;
+  nach.push(verlauf.letzter);
+  verlauf.letzter = von.pop();
+  const alt = zustand;
+  zustand = JSON.parse(verlauf.letzter);
+  try { localStorage.setItem(SPEICHER, verlauf.letzter); } catch { /* egal */ }
+  if (auswahl && !(auswahl.art === 'objekt' ? zustand.objekte : zustand.gurte).some((x) => x.id === auswahl.id)) auswahl = null;
+  const fahrzeugAnders = alt.fahrzeugId !== zustand.fahrzeugId || alt.teil !== zustand.teil;
+  if (fahrzeugAnders) { $('fahrzeug').value = fahrzeugBasis().id; baueFahrzeug(); }
+  zeigeNutzlast(); zeigeZurrpunkt();
+  aktualisiere();
+  zeigeVerlauf();
 }
 
 // ---------- Szene und Kameras ----------
@@ -753,8 +791,9 @@ function zeichne() {
   for (const e of ergebnis.ergebnisse) for (const m of e.einheit.mitglieder) status.set(m.id, e.ok);
   for (const m of uebermass.meldungen) if (m.id) status.set(m.id, false);
   for (const h of ergebnis.hinweise) if (h.art === 'lose') status.set(h.id, false);
+  const reiheIds = new Set(reihenGruppe().map((a) => a.id));
   for (const o of zustand.objekte) {
-    const gew = auswahl?.art === 'objekt' && auswahl.id === o.id;
+    const gew = (auswahl?.art === 'objekt' && auswahl.id === o.id) || (auswahl?.art === 'reihe' && reiheIds.has(o.id));
     baueObjekt(o, ergebnis.lage.get(o.id).y, o.typ !== 'rhm' ? status.get(o.id) : undefined, gew, o.hochkant && deckNachMinus(o));
   }
   baueBaender();
@@ -765,6 +804,7 @@ function zeichne() {
     for (const k of ladungGruppe.children.slice(vorher)) k.userData.gurt = g.id; // Teile des Gurts merken
   }
   if (anzeige.reihen) baueReihen();
+  if (anzeige.kette) baueMasskette();
   bauePlaetze();
   baueAchslast();
   baueUebermass();
@@ -856,6 +896,28 @@ function setzePlatzMuster(m) {
 
 // Ladereihen: Streifen im Wechsel auf der Ladefläche unter der Ladung
 const REIHENFARBEN = [0x4f9dde, 0x58c08a];
+// Maßkette links neben der Fläche: Stirnwand – Ladereihen – Lücken – Heck
+function masskettenPunkte() {
+  const L = fahrzeug().laenge / 2;
+  const punkte = [{ x: L, name: 'Stirnwand' }];
+  for (const r of [...reihen].sort((a, b) => b.x1 - a.x1)) punkte.push({ x: Math.min(r.x1, L), reihe: r }, { x: Math.max(r.x0, -L), ende: r });
+  punkte.push({ x: -L, name: 'Heck' });
+  const teile = [];
+  for (let i = 0; i < punkte.length - 1; i++) {
+    const a = punkte[i], b = punkte[i + 1], laenge = a.x - b.x;
+    if (laenge < 0.005) continue;
+    teile.push({ x0: b.x, x1: a.x, laenge, reihe: a.reihe });
+  }
+  return teile;
+}
+function baueMasskette() {
+  const { breite: B, hoehe: H } = fahrzeug();
+  const z = B / 2 + 0.3, m = mat(0x1d2420);
+  for (const t of masskettenPunkte()) {
+    ladungGruppe.add(kasten(t.laenge, 0.01, 0.015, m, (t.x0 + t.x1) / 2, H + 0.02, z));
+    for (const x of [t.x0, t.x1]) ladungGruppe.add(kasten(0.015, 0.01, 0.16, m, x, H + 0.02, z));
+  }
+}
 function baueReihen() {
   const { breite: B, hoehe: H } = fahrzeug();
   for (const r of reihen) {
@@ -992,6 +1054,9 @@ function baueMarken() {
   if (ansicht === 'oben') {
     for (let m = 0; m <= Math.floor(L); m++) marke('meter', `${m} m`, new THREE.Vector3(L / 2 - m, H, -B / 2 - 0.12), true);
     marke('wand', '▲ Stirnwand · Fahrtrichtung', new THREE.Vector3(L / 2 + 0.9, H + 3.5, 0), true);
+    if (anzeige.kette) for (const t of masskettenPunkte()) {
+      marke(`kette ${t.reihe ? 'reihe' : 'luecke'}`, `${t.reihe ? `LR${t.reihe.nr} ` : ''}${laenge(t.laenge)}`, new THREE.Vector3((t.x0 + t.x1) / 2, H, B / 2 + 0.24), true);
+    }
     for (const o of zustand.objekte) {
       if (o.typ !== 'ladung') continue;
       const kurz = o.name.split(/[ ,]/)[0];
@@ -1230,7 +1295,7 @@ function aktualisiere() {
   achs = pruefeAchslasten({ objekte: zustand.objekte, fahrzeug: fahrzeug() });
   reihen = ladereihen(ergebnis.ergebnisse.map((e) => e.einheit));
   uebermass = pruefeUebermass({ objekte: zustand.objekte, lage: ergebnis.lage, fahrzeug: fahrzeug(), nutzlast: zustand.nutzlast });
-  if (auswahl && !(gewaehltesObjekt() || gewaehlterGurt())) auswahl = null;
+  if (auswahl && !(gewaehltesObjekt() || gewaehlterGurt() || reihenGruppe().length)) auswahl = null;
   zeichne();
   zeigeErgebnis();
   zeigeAchsbox();
@@ -1353,7 +1418,7 @@ function einzelachsen() {
   return liste;
 }
 function zeigeAnzeige() {
-  const schalter = [['reihen', 'Ladereihen', anzeige.reihen], ['achsen', 'Achslasten', anzeige.achsen], ['schwerpunkt', 'Schwerpunkt', zeigeSchwerpunkt]];
+  const schalter = [['reihen', 'Ladereihen', anzeige.reihen], ['kette', 'Maßkette', anzeige.kette], ['achsen', 'Achslasten', anzeige.achsen], ['schwerpunkt', 'Schwerpunkt', zeigeSchwerpunkt]];
   $('anzeige').innerHTML = schalter.map(([k, t, an]) => `<button type="button" data-anzeige="${k}" class="${an ? 'an' : ''}" aria-pressed="${an}">${an ? '✓ ' : ''}${k === 'schwerpunkt' ? `${SCHWERPUNKT_SVG(14)} ` : ''}${t}</button>`).join('');
 }
 function zeigeAchsbox() {
@@ -1464,15 +1529,31 @@ function zeigeErgebnis() {
 // ---------- Leiste am ausgewählten Teil ----------
 function zeigeLeiste() {
   const leiste = $('leiste');
-  const o = gewaehltesObjekt(), g = gewaehlterGurt();
-  if ((!o && !g) || fahrt || platzMuster) { leiste.hidden = true; return; }
+  const o = gewaehltesObjekt(), g = gewaehlterGurt(), reihe = reihenGruppe();
+  if ((!o && !g && !reihe.length) || fahrt || platzMuster) { leiste.hidden = true; return; }
   leiste.hidden = false;
   const knopf = (aktion, symbol, text, extra = '') => `<button type="button" data-aktion="${aktion}" ${extra}><em>${symbol}</em>${text}</button>`;
   let status;
+  if (reihe.length) {
+    // ganze Ladereihe: gemeinsam verschieben, an die Wand, mittig, Gurt darüber
+    const nr = reihen.find((r) => r.ids.some((id) => auswahl.ids.includes(id)))?.nr;
+    const masse = reihe.reduce((s2, x) => s2 + (x.masse || 0), 0);
+    $('leiste-titel').textContent = `LR${nr ?? ''} · ganze Reihe · ${auswahl.ids.length} ${auswahl.ids.length === 1 ? 'Einheit' : 'Einheiten'} · ${zahl(masse, 0)} kg`;
+    $('pad').classList.remove('nur-laengs');
+    $('pad').hidden = false;
+    $('leiste-knoepfe').classList.add('vier');
+    $('leiste-knoepfe').innerHTML = knopf('anwand', '⇧', 'An Wand') + knopf('mitte', '⇹', 'Mitte') + knopf('gurt', '⇵', 'Gurt +') + knopf('einzeln', '◻', 'Einzeln')
+      + knopf('loeschen', '🗑', 'Reihe löschen', 'class="rot"');
+    const ok = auswahl.ids.every((id) => ergebnis.ergebnisse.find((e) => e.id === id)?.ok);
+    $('leiste-status').textContent = ok ? '✓ alle Einheiten der Reihe gesichert' : '✗ nicht alle Einheiten der Reihe gesichert';
+    $('leiste-status').className = ok ? 'gut' : 'schlecht';
+    return;
+  }
   if (o) {
     status = objektStatus(o);
-    const reihe = reihen.find((r) => r.ids.includes(einheitVon(o)?.id));
-    $('leiste-titel').textContent = `${reihe ? `LR${reihe.nr} · ` : ''}${o.typ === 'rhm' ? o.name : `${o.name} · ${zahl(o.masse, 0)} kg`}`;
+    const lr = reihen.find((r) => r.ids.includes(einheitVon(o)?.id));
+    // „LR…“ antippen wählt die ganze Ladereihe
+    $('leiste-titel').innerHTML = `${lr ? `<button type="button" class="lr-knopf" data-aktion="reihe" title="Ganze Ladereihe auswählen">LR${lr.nr} ▸ Reihe</button> ` : ''}${esc(o.typ === 'rhm' ? o.name : `${o.name} · ${zahl(o.masse, 0)} kg`)}`;
     $('pad').classList.remove('nur-laengs');
     $('pad').hidden = false;
     $('leiste-knoepfe').classList.add('vier');
@@ -1526,6 +1607,7 @@ $('pad').addEventListener('click', (ev) => {
   if (!schub) return;
   const [quer, laengs] = schub.split(',').map(Number);
   const o = gewaehltesObjekt(), g = gewaehlterGurt();
+  if (auswahl?.art === 'reihe') { bewegeReihe(laengs * SCHRITT, quer * SCHRITT); aendere(); return; }
   if (o) {
     const { gruppe: vorGruppe } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
     ohneUeberschneidung(vorGruppe, () => verschiebe(zustand.objekte, ergebnis.lage, o, laengs * SCHRITT, quer * SCHRITT, fahrzeug()));
@@ -1540,14 +1622,68 @@ $('pad').addEventListener('click', (ev) => {
   aendere();
 });
 
+$('leiste-titel').addEventListener('click', (ev) => {
+  const aktion = ev.target.closest('[data-aktion]')?.dataset.aktion;
+  if (aktion) fuehreAus(aktion);
+});
 $('leiste-knoepfe').addEventListener('click', (ev) => {
   const aktion = ev.target.closest('[data-aktion]')?.dataset.aktion;
   if (aktion) fuehreAus(aktion);
 });
 
+// Reihe um dx/dz verschieben; nicht durch die Stirnwand, nicht in andere Teile
+function bewegeReihe(dx, dz) {
+  const gruppe = reihenGruppe();
+  const L = fahrzeug().laenge / 2;
+  // Niederzurrgurte, die nur über dieser Reihe liegen, wandern mit
+  const ids = new Set(auswahl.ids);
+  const mit = zustand.gurte.filter((k) => k.art == null && (ergebnis.gurte.find((i) => i.id === k.id)?.getroffen ?? []).every((e) => ids.has(e)) && (ergebnis.gurte.find((i) => i.id === k.id)?.getroffen ?? []).length);
+  let kx = 0;
+  const ok = ohneUeberschneidung(gruppe, () => {
+    const x1 = Math.max(...gruppe.map((a) => fussabdruck(a).x1));
+    kx = Math.min(dx, L - x1);
+    for (const a of gruppe) { a.x = Math.round((a.x + kx) * 1000) / 1000; a.z = Math.round((a.z + dz) * 1000) / 1000; }
+  });
+  if (ok) for (const k of mit) k.x = Math.round((k.x + kx) * 1000) / 1000;
+  if (ok) ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
+  return ok;
+}
 function fuehreAus(aktion) {
   const o = gewaehltesObjekt(), g = gewaehlterGurt();
   const L = fahrzeug().laenge;
+  if (aktion === 'reihe' && o) {
+    const lr = reihen.find((r) => r.ids.includes(einheitVon(o)?.id));
+    if (lr) { auswahl = { art: 'reihe', ids: [...lr.ids] }; aktualisiere(); }
+    return;
+  }
+  if (auswahl?.art === 'reihe') {
+    const gruppe = reihenGruppe();
+    if (aktion === 'einzeln') auswahl = { art: 'objekt', id: auswahl.ids[0] };
+    if (aktion === 'anwand') {
+      // in 1-cm-Schritten nach vorne, bis Stirnwand oder Ladung davor erreicht ist
+      const vorn = () => Math.max(...reihenGruppe().map((a) => fussabdruck(a).x1));
+      for (let n = 0; n < 1500; n++) { const v = vorn(); if (!bewegeReihe(0.01, 0) || vorn() - v < 1e-6) break; }
+    }
+    if (aktion === 'mitte') {
+      const fs = gruppe.map(fussabdruck), mitte = (Math.min(...fs.map((f) => f.z0)) + Math.max(...fs.map((f) => f.z1))) / 2;
+      bewegeReihe(0, -mitte);
+    }
+    if (aktion === 'gurt') {
+      const fs = gruppe.map(fussabdruck);
+      const x = freierGurtX(zustand.gurte.filter((k) => k.art == null), { x0: Math.min(...fs.map((f) => f.x0)), x1: Math.max(...fs.map((f) => f.x1)) });
+      const typ = GURTTYPEN.find((t) => t.id === 'langhebel');
+      zustand.gurte.push({ id: neueId('g'), x, stf: typ.stf, lc: typ.lc, zweiRatschen: false });
+    }
+    if (aktion === 'loeschen') {
+      const weg = new Set(gruppe.map((a) => a.id));
+      zustand.objekte = zustand.objekte.filter((a) => !weg.has(a.id));
+      zustand.gurte = zustand.gurte.filter((k) => !k.ziel || !weg.has(k.ziel));
+      auswahl = null;
+    }
+    schliesseBlatt();
+    aendere();
+    return;
+  }
   if (aktion === 'bearbeiten') { if (o) oeffneObjektBlatt(); else if (g.art === 'netz') oeffneNetzBlatt(); else if (g.art === 'netzgurt') oeffneNetzgurtBlatt(); else if (g.art === 'kopf') oeffneKopfBlatt(); else if (g.art === 'direkt') oeffneDirektBlatt(); else if (g.art === 'bucht') oeffneBuchtBlatt(); else oeffneGurtBlatt(); return; }
   if (o) {
     const { wurzel, gruppe } = bewegGruppe(zustand.objekte, ergebnis.lage, o);
@@ -1648,7 +1784,13 @@ function oeffneBlatt(html) {
 }
 function schliesseBlatt() { blattHg.hidden = true; blattInhalt.textContent = ''; }
 blattHg.addEventListener('click', (ev) => { if (ev.target === blattHg) schliesseBlatt(); });
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') schliesseBlatt(); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') schliesseBlatt();
+  // Strg/Cmd + Z: rückgängig, mit Umschalt oder Strg + Y: wiederholen (nicht in Eingabefeldern)
+  if (!(ev.ctrlKey || ev.metaKey) || ev.target.closest('input, select, textarea')) return;
+  if (ev.key.toLowerCase() === 'z') { ev.preventDefault(); springe(ev.shiftKey ? 1 : -1); }
+  if (ev.key.toLowerCase() === 'y') { ev.preventDefault(); springe(1); }
+});
 
 function stepper(feld, wert, { schritt, min, max, einheit = '', nk = 2, platzhalter = '' }) {
   const v = wert === '' ? '' : Number(wert).toFixed(nk);
@@ -2509,6 +2651,8 @@ $('nutzlast').addEventListener('input', () => { const v = +$('nutzlast').value; 
 zeigeNutzlast();
 zeigeZurrpunkt();
 $('ladegut-neu').addEventListener('click', oeffneKatalog);
+$('rueckgaengig').addEventListener('click', () => springe(-1));
+$('wiederholen').addEventListener('click', () => springe(1));
 $('hilfsmittel-neu').addEventListener('click', oeffneHilfsmittel);
 $('fahrt-knopf').addEventListener('click', oeffneFahrtWahl);
 // Augen-Knopf oben: Menü mit den Anzeige-Schaltern
@@ -2601,6 +2745,7 @@ $('leeren').addEventListener('click', () => {
 });
 
 groesse();
+verlauf.letzter = JSON.stringify(zustand); // Ausgangsstand für Rückgängig
 ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
 baueFahrzeug();
 setzeAnsicht(ansicht, true);

@@ -263,3 +263,9 @@ li.pflicht { color: #b26a00; }
 .teilwahl[hidden] { display: none; }
 .teilwahl { background: var(--karte); border-radius: 999px; padding: 3px; box-shadow: 0 1px 4px #0003; gap: 3px; }
 .teilwahl button { padding: 5px 10px; font-size: .8rem; border: 0; }
+.verlauf { position: absolute; right: 52px; top: 56px; display: flex; gap: 4px; z-index: 2; }
+.verlauf button { width: 36px; height: 36px; padding: 0; border-radius: 10px; background: var(--karte); color: var(--knopf); font-size: 18px; box-shadow: 0 1px 4px #0003; }
+.verlauf button:disabled { opacity: .4; }
+.lr-knopf { padding: 1px 8px; font-size: .78rem; border-radius: 6px; background: var(--knopf); color: var(--knopf-text); vertical-align: 1px; }
+.marke.kette { transform: translate(-100%, -50%); font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: var(--karte); color: var(--text); box-shadow: 0 1px 3px #0003; }
+.marke.kette.luecke { background: #fff3c4; color: #5b4a00; }
