@@ -176,7 +176,7 @@ export function beispiel(fahrzeugId) {
     neu(vorlage('rhm'), 1.55, 0);
     neu(vorlage('europalette'), 1.55, 0, 0, { verbaendert: true });
     neu(vorlage('kartons'), 1.55, 0);
-    gurte.push({ id: 'g1', x: 1.55, stf: 250, lc: 2500, zweiRatschen: false });
+    gurte.push({ id: 'g1', x: 1.55, stf: 250, lc: 2500, zweiRatschen: false, kantenschutz: true });
   } else if (f.id === 'tieflader') {
     // Maschine auf RHM, mit vier Ketten diagonal gezurrt
     neu({ ...vorlage('rhm'), l: 1.6, b: 1.0 }, 0, 0);
@@ -187,8 +187,8 @@ export function beispiel(fahrzeugId) {
     const zentral = f.achslast?.art === 'zentral';
     const vorne = zentral ? 1.2 : f.laenge / 2;
     for (const z of [-0.55, 0.55]) { neu({ ...vorlage('rhm'), l: 1.2, b: 1.0 }, vorne - 0.6, z); neu(vorlage('ibc'), vorne - 0.6, z); }
-    gurte.push({ id: 'g1', x: vorne - 0.6, stf: 500, lc: 2500, zweiRatschen: false });
-    if (zentral) gurte.push({ id: 'g1b', x: vorne - 0.3, stf: 500, lc: 2500, zweiRatschen: false }, { id: 'g1c', x: vorne - 0.9, stf: 500, lc: 2500, zweiRatschen: false });
+    gurte.push({ id: 'g1', x: vorne - 0.6, stf: 500, lc: 2500, zweiRatschen: false, kantenschutz: true });
+    if (zentral) gurte.push({ id: 'g1b', x: vorne - 0.3, stf: 500, lc: 2500, zweiRatschen: false, kantenschutz: true }, { id: 'g1c', x: vorne - 0.9, stf: 500, lc: 2500, zweiRatschen: false, kantenschutz: true });
     const x = vorne - 1.2 - 0.6;
     neu(vorlage('europalette'), x, -0.55); neu(vorlage('fass'), x - 0.3, -0.55); neu(vorlage('fass'), x + 0.3, -0.55);
     neu(vorlage('europalette'), x, 0.55); neu(vorlage('fass'), x - 0.3, 0.55); neu(vorlage('fass'), x + 0.3, 0.55);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { pruefe, stapeln, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, kopfReihe, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN } from './modell.js';
+import { pruefe, stapeln, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, kopfReihe, ladereihen, naechsterZurrpunkt, STIRNWAND_KRAFT_N, MU_RHM, ZURRPUNKT_AUSSEN, ankerZ } from './modell.js';
 import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel, ladeflaeche, istLueckenfueller, istBalken, LUECKENFUELLER, BALKEN, ZURRMITTEL_DIREKT } from './daten.js';
 import { methoden } from './methoden.js';
 import { verpacke, entpacke } from './teilen.js';
@@ -287,7 +287,8 @@ function baueAufbau(f, ziel) {
   add(kasten(L, 0.06, B, mat(0x6b4f35), 0, H - 0.03, 0));
   for (const s of [-1, 1]) {
     add(kasten(L, 0.18, 0.06, lack, 0, H - 0.09, s * (B / 2 + 0.03)));
-    for (let x = -L / 2 + 0.25; x < L / 2; x += 0.5) add(kasten(0.05, 0.05, 0.03, mat(0x15191c), x, H - 0.09, s * (B / 2 + 0.065)));
+    // Zurrpunkte: außen am Rahmen, bei Bordwänden als Zurrmulden innen im Boden
+    for (let x = -L / 2 + 0.25; x < L / 2; x += 0.5) add(f.bord ? kasten(0.08, 0.012, 0.05, mat(0x15191c), x, H + 0.004, s * ankerZ(f)) : kasten(0.05, 0.05, 0.03, mat(0x15191c), x, H - 0.09, s * (B / 2 + 0.065)));
   }
   if (f.tief) {
     // Stufe zum Schwanenhals als Stirnseite, Deck über der Zugmaschine; Stufe hinten zum Hinterwagen
@@ -645,6 +646,15 @@ function baueGurt(g, info, gewaehlt) {
   }
   const ratsche = (a, b) => { const r = a.clone().lerp(b, 0.35); ladungGruppe.add(kasten(0.09, 0.13, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z)); };
   if (liegt) { ratsche(v[0], v[1]); if (g.zweiRatschen) ratsche(v[3], v[2]); }
+  // Kantenschutzwinkel an den oberen Kanten, über die der Gurt läuft
+  if (liegt && g.kantenschutz) {
+    const blau = mat(0x2d6fb0, { roughness: 0.5 });
+    for (let i = 1; i < info.weg.length - 1; i++) {
+      const [z, y] = info.weg[i], s2 = z < 0 ? -1 : 1;
+      ladungGruppe.add(kasten(0.12, 0.012, 0.1, blau, g.x, H + y + 0.006, z - s2 * 0.05));
+      ladungGruppe.add(kasten(0.12, 0.1, 0.012, blau, g.x, H + y - 0.05, z + s2 * 0.006));
+    }
+  }
 }
 
 // Kopflashing wie in der Praxis: Endlosschlaufe (z. B. Rundschlinge) als geschlossener Ring –
@@ -652,7 +662,7 @@ function baueGurt(g, info, gewaehlt) {
 // quer über die Oberseite zurück. Wo sich beide Teile an den Seiten treffen, greift je ein Spanngurt an.
 function baueKopflashing(g, info, gewaehlt) {
   const { hoehe: H } = fahrzeug();
-  const B = fahrzeug().breite + 2 * ZURRPUNKT_AUSSEN;
+  const B = 2 * ankerZ(fahrzeug());
   const r = info.richtung === 'rueckwaerts' ? -1 : 1, e = 0.012;
   // Geometrie wie in der Rechnung: Treffpunkt xJ an den Seiten, Ring über die Oberkante der Ladung
   const yS = H + info.y, oben = H + (info.ringOben ?? info.oben ?? info.y * 2) + e;
@@ -697,7 +707,7 @@ function baueKopf(g, info, gewaehlt) {
   if (!info?.getroffen.length) return;
   if (zurrmittel(g)?.art !== 'kette') { baueKopflashing(g, info, gewaehlt); return; }
   const { hoehe: H } = fahrzeug();
-  const B = fahrzeug().breite + 2 * ZURRPUNKT_AUSSEN;
+  const B = 2 * ankerZ(fahrzeug());
   const e = 0.03, richtung = info.richtung === 'rueckwaerts' ? -1 : 1, aussen = richtung * e;
   const v = [[info.ankerX, 0, -B / 2], [info.x + aussen, info.y, info.z0 - e], [info.x + aussen, info.y, info.z1 + e], [info.ankerX, 0, B / 2]]
     .map(([x, y, z]) => new THREE.Vector3(x, H + y, z));
@@ -1294,7 +1304,7 @@ function aktualisiere() {
   zustand.gurte = zustand.gurte.filter((g) => (!g.ziel || objekt(g.ziel)) && (g.art !== 'netzgurt' || zustand.gurte.some((n) => n.id === g.netz)));
   for (const o of zustand.objekte) if (istBalken(o)) Object.assign(o, { z: 0, b: fahrzeug().breite, drehung: 0 });
   ergebnis = pruefe({ ...zustand, flaeche: flaeche() });
-  achs = pruefeAchslasten({ objekte: zustand.objekte, fahrzeug: fahrzeug() });
+  achs = zugAchslasten() ?? pruefeAchslasten({ objekte: zustand.objekte, fahrzeug: fahrzeug() });
   reihen = ladereihen(ergebnis.ergebnisse.map((e) => e.einheit));
   uebermass = pruefeUebermass({ objekte: zustand.objekte, lage: ergebnis.lage, fahrzeug: fahrzeug(), nutzlast: zustand.nutzlast });
   if (auswahl && !(gewaehltesObjekt() || gewaehlterGurt() || reihenGruppe().length)) auswahl = null;
@@ -1439,6 +1449,7 @@ function zeigeAchsbox() {
     html += `<div class="gruppe">Auflieger</div><div class="zeile"><span class="nr zapfen" title="Königszapfen">⊙</span><span class="wert">${t(achs.zapfen.last)}</span><span class="max">Zapfen</span></div>`;
     html += achsen.filter((a) => a.gruppe === 'auflieger').map((a) => zeile(a.nr, a.last, a.max)).join('');
   } else html += achsen.map((a) => zeile(a.nr, a.last, a.max)).join('');
+  if (achs.zug) html += `<div class="gruppe">Zug gesamt</div><div class="zeile ${achs.zug.gesamt > achs.zug.max ? 'zu' : ''}"><span class="nr zapfen">Σ</span><span class="wert">${t(achs.zug.gesamt)}</span><span class="max">/ ${t(achs.zug.max)}${fahrzeug().teil === 'mw' && achs.zug.stuetz ? ` · inkl. Stützlast ${t(achs.zug.stuetz)}` : ''}</span></div>`;
   const kupplung = achs.achsen.find((a) => a.kupplung);
   if (kupplung) html += `<div class="zeile ${kupplung.last > kupplung.max + 1e-6 || kupplung.last < 0 ? 'zu' : ''}"><span class="nr zapfen" title="Stützlast an der Kupplung">⚓</span><span class="wert">${t(kupplung.last)}</span><span class="max">Stützlast / ${t(kupplung.max)}</span></div>`;
   const ok = achs.achsen.every((x) => x.ok);
@@ -1900,6 +1911,7 @@ function oeffneGurtBlatt() {
       ${feld('Abstand Stirnwand', stepper('abstand', L / 2 - g.x, { schritt: 0.05, min: 0, max: L, einheit: 'm', nk: 2 }))}
     </div>
     ${feld('Ratschen', `<div class="chips"><button type="button" data-ratschen="1" class="${g.zweiRatschen ? '' : 'an'}">eine Seite (k = 1,5)</button><button type="button" data-ratschen="2" class="${g.zweiRatschen ? 'an' : ''}">beide Seiten (k = 2)</button></div>`)}
+    ${feld('Kantenschutz', `<div class="chips"><button type="button" data-kantenschutz class="${g.kantenschutz ? 'an' : ''}">${g.kantenschutz ? '✓ ' : ''}Kantenschutzwinkel an den Kanten</button></div><p class="werte">Schützt Gurt und Ladung an scharfen oder empfindlichen Kanten (z. B. Kartons, Säcke, Stahl) und verteilt die Kraft.</p>`)}
     ${fuss()}`);
 }
 
@@ -2181,6 +2193,10 @@ blattInhalt.addEventListener('click', (ev) => {
   } else if (el.dataset.gurttyp && g) {
     const t = GURTTYPEN.find((x) => x.id === el.dataset.gurttyp);
     g.stf = t.stf; g.lc = t.lc;
+    aendere();
+    oeffneGurtBlatt();
+  } else if (el.hasAttribute('data-kantenschutz') && g) {
+    g.kantenschutz = !g.kantenschutz;
     aendere();
     oeffneGurtBlatt();
   } else if (el.dataset.ratschen && g) {
@@ -2750,6 +2766,29 @@ $('leeren').addEventListener('click', () => {
   if (!confirm('Alle Ladung, Hilfsmittel und Gurte entfernen?')) return;
   zustand.objekte = []; zustand.gurte = []; auswahl = null; aendere();
 });
+
+// ---------- Achslasten im Zug ----------
+// Stützlast des Zentralachsanhängers belastet die Hinterachse des Motorwagens (Kupplung 0,3 m hinter dem Heck);
+// das Zuggesamtgewicht (Motorwagen + Anhänger) ist auf 40 t begrenzt (5 Achsen, § 34 StVZO).
+const ZUG_MAX = 40000;
+function zugAchslasten() {
+  const f = fahrzeug();
+  if (!f.zug) return null;
+  const mw = ladeflaeche(f.zug, 'mw'), anh = ladeflaeche(f.zug, 'anh');
+  const ladung = (teil) => (teil === f.teil ? zustand.objekte : zustand.teile?.[teil]?.objekte ?? []);
+  const aAnh = pruefeAchslasten({ objekte: ladung('anh'), fahrzeug: anh });
+  const stuetz = Math.max(0, aAnh.achsen.find((a) => a.kupplung)?.last ?? 0);
+  const aMw = pruefeAchslasten({ objekte: [...ladung('mw'), ...(stuetz ? [{ id: '_stuetzlast', masse: stuetz, x: -mw.laenge / 2 - 0.3, z: 0 }] : [])], fahrzeug: mw });
+  const gesamt = aMw.gesamt + aAnh.gesamt - stuetz;
+  const a = f.teil === 'mw' ? aMw : aAnh;
+  const meldungen = [...a.meldungen];
+  if (f.teil === 'anh' && !aMw.ok) meldungen.push({ art: 'zug', stufe: 'fehler', text: `Motorwagen: ${aMw.meldungen.map((m) => m.text).join(' ')}` });
+  if (f.teil === 'mw' && !aAnh.ok) meldungen.push({ art: 'zug', stufe: 'fehler', text: `Anhänger: ${aAnh.meldungen.map((m) => m.text).join(' ')}` });
+  if (gesamt > ZUG_MAX + 1e-6) meldungen.push({ art: 'zug', stufe: 'fehler', text: `Zug zu schwer: ${zahl(gesamt / 1000, 1)} t, erlaubt sind 40 t.` });
+  // Schwerpunkt/Lenkachse der aktiven Ladefläche ohne die Stützlast anzeigen
+  const sp = pruefeAchslasten({ objekte: zustand.objekte, fahrzeug: f }).schwerpunkt;
+  return { ...a, schwerpunkt: sp, meldungen, ok: !meldungen.length, zug: { gesamt, max: ZUG_MAX, stuetz } };
+}
 
 // ---------- Speichern & Teilen ----------
 const GESPEICHERT = 'lasi3d-gespeichert';
