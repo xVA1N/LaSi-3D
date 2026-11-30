@@ -8,6 +8,14 @@ export const LENKACHSE_MIN = 0.2; // Richtwert: Lenkachse mindestens 20 % der ta
 /** Lasten je Achse in kg, wenn die Masse m (kg) bei x (m, Koordinaten der Ladefläche) liegt */
 export function lasten(achslast, m, x) {
   const a = achslast;
+  if (a.art === 'zentral') {
+    // Zentralachsanhänger: Masse verteilt sich zwischen Achsaggregat und Kupplung (Stützlast)
+    const k = (x - a.aggregat.x) / (a.kupplung.x - a.aggregat.x);
+    return [
+      { ...a.kupplung, last: a.kupplung.leer + m * k, kupplung: true },
+      { ...a.aggregat, last: a.aggregat.leer + m * (1 - k) },
+    ];
+  }
   if (a.art === 'einzel') {
     const sv = (x - a.hinten.x) / (a.vorn.x - a.hinten.x);
     return [
@@ -25,7 +33,7 @@ export function lasten(achslast, m, x) {
   ];
 }
 
-const leergewicht = (a) => (a.art === 'einzel' ? a.vorn.leer + a.hinten.leer : a.vorn.leer + a.antrieb.leer + a.aggregat.leer + a.zapfen.leer);
+const leergewicht = (a) => (a.art === 'zentral' ? a.kupplung.leer + a.aggregat.leer : a.art === 'einzel' ? a.vorn.leer + a.hinten.leer : a.vorn.leer + a.antrieb.leer + a.aggregat.leer + a.zapfen.leer);
 
 /** Schwerpunkt der Ladung (Masse, x, z) */
 export function schwerpunkt(objekte) {
@@ -41,7 +49,13 @@ export function pruefeAchslasten({ objekte, fahrzeug }) {
   const achsen = lasten(a, sp.masse, sp.x).map((x) => ({ ...x, ok: x.last <= x.max + 1e-6 }));
   const gesamt = achsen.reduce((s, x) => s + x.last, 0);
   const zapfen = a.art === 'sattel' ? { x: a.zapfen.x, last: a.zapfen.leer + (sp.masse * (sp.x - a.aggregat.x)) / (a.zapfen.x - a.aggregat.x) } : null;
-  const meldungen = achsen.filter((x) => !x.ok).map((x) => ({ art: 'achslast', stufe: 'fehler', text: `${x.name} überladen: ${Math.round(x.last).toLocaleString('de-DE')} kg von ${x.max.toLocaleString('de-DE')} kg.` }));
+  const meldungen = achsen.filter((x) => !x.ok).map((x) => ({ art: 'achslast', stufe: 'fehler', text: x.kupplung
+    ? `Stützlast zu hoch: ${Math.round(x.last).toLocaleString('de-DE')} kg, zulässig ${x.max.toLocaleString('de-DE')} kg. Ladung weiter nach hinten über die Achse.`
+    : `${x.name} überladen: ${Math.round(x.last).toLocaleString('de-DE')} kg von ${x.max.toLocaleString('de-DE')} kg.` }));
+  // Zentralachsanhänger: negative Stützlast hebt die Deichsel an
+  const kupplung = achsen.find((x) => x.kupplung);
+  if (kupplung && kupplung.last < 0) meldungen.push({ art: 'stuetzlast', stufe: 'fehler', text: `Negative Stützlast (${Math.round(kupplung.last)} kg): die Deichsel hebt ab. Ladung weiter nach vorne.` });
+  if (a.anhaenger) return { achsen, gesamt: achsen.reduce((s, x) => s + x.last, 0), zapfen: null, schwerpunkt: sp, lenkanteil: null, meldungen, ok: !meldungen.length };
   const lenk = achsen.find((x) => x.lenk);
   // Bei Einzelfahrzeugen gilt der Richtwert für die ganze Masse, beim Sattelzug für die Zugmaschine mit Zapfenlast
   const bezug = a.art === 'einzel' ? gesamt : achsen.filter((x) => x !== achsen.at(-1)).reduce((s, x) => s + x.last, 0);
@@ -67,7 +81,7 @@ export function lastverteilungsplan(fahrzeug, nutzlast, schritte = 80) {
       if (b > 1e-9) p = Math.min(p, (achse.max - achse.last) / b);
     });
     // Lenkachse: vorn ≥ 20 % der Bezugsmasse
-    if (a.art === 'einzel') {
+    if (a.art === 'einzel' && !a.anhaenger) {
       const bv = mit[0].last - ohne[0].last;
       if (bv < LENKACHSE_MIN) p = Math.min(p, (ohne[0].last - LENKACHSE_MIN * leer) / (LENKACHSE_MIN - bv));
     }

@@ -86,8 +86,8 @@ test('Hohe schmale Ladung braucht Gurte gegen Kippen', () => {
 });
 
 test('Mitgelieferte Beispiele sind korrekt gesichert', async () => {
-  const { FAHRZEUGE, beispiel } = await import('../src/daten.js');
-  for (const f of FAHRZEUGE) {
+  const { FAHRZEUGE, LADEFLAECHEN, beispiel } = await import('../src/daten.js');
+  for (const f of LADEFLAECHEN) {
     const r = pruefe({ ...beispiel(f.id), flaeche: f });
     const fehler = r.ergebnisse.filter((e) => !e.ok).map((e) => ({ id: e.id, r: e.richtungen, k: e.kippen }));
     assert.deepEqual({ fahrzeug: f.id, fehler, hinweise: r.hinweise }, { fahrzeug: f.id, fehler: [], hinweise: [] });
@@ -196,7 +196,7 @@ test('Direktzurren an bündig am Rand stehender Ladung: Zurrpunkt außen am Rahm
 
 test('Ladereihen: nebeneinander eine Reihe, hintereinander nummeriert von vorne', async () => {
   const { ladereihen } = await import('../src/modell.js');
-  const { FAHRZEUGE, beispiel } = await import('../src/daten.js');
+  const { FAHRZEUGE, LADEFLAECHEN, beispiel } = await import('../src/daten.js');
   const sattel = FAHRZEUGE.find((f) => f.id === 'sattel');
   const r = pruefe({ ...beispiel('sattel'), flaeche: sattel });
   const reihen = ladereihen(r.ergebnisse.map((e) => e.einheit));
@@ -546,4 +546,20 @@ test('Netzgurt: Zurrpunkt unten von Hand versetzt macht ihn schräg, an der Ecke
   const ecke = p({ objekte, gurte: [netz, paar({ x: -0.6, ankerX: -0.6 })], flaeche });
   assert.equal(ecke.gurte[1].schraeg, false);
   assert.equal(ecke.ergebnisse[0].richtungen.vorwaerts.verfahren.direkt.hat, 0);
+});
+
+test('Bordwände: seitlicher Formschluss, wenn die Ladung an beiden Seiten anliegt; nur eine Seite halbiert die Aufgabe', async () => {
+  const { pruefe: p } = await import('../src/modell.js');
+  const bordF = { laenge: 13.6, breite: 2.48, bord: 0.8, nutzlast: 24000, zurrpunkt: { art: 'en12640', lc: 10000 } };
+  const kiste = (id, z, b = 1.24) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 1000, l: 1.2, b, h: 1, x: 0, z, drehung: 0 });
+  // zwei Kisten nebeneinander, zusammen genau die Breite: zur Seite formschlüssig
+  const voll = p({ objekte: [kiste('a', -0.62), kiste('b', 0.62)], gurte: [], flaeche: bordF });
+  assert.ok(voll.ergebnisse.every((e) => e.richtungen.seitlich.formschluss));
+  // ohne Bordwände nicht
+  const ohne = p({ objekte: [kiste('a', -0.62), kiste('b', 0.62)], gurte: [], flaeche: { ...bordF, bord: 0 } });
+  assert.ok(ohne.ergebnisse.every((e) => !e.richtungen.seitlich.formschluss));
+  // nur links an der Bordwand: Schrägzurrung nach links zählt nicht, nach rechts schon
+  const links = p({ objekte: [kiste('a', -0.62)], gurte: [], flaeche: bordF });
+  assert.equal(links.ergebnisse[0].richtungen.seitlich.formschluss, false);
+  assert.ok(links.bordLast.links > 0);
 });

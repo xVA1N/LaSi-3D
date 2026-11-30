@@ -24,7 +24,70 @@ export const FAHRZEUGE = [
       vorn: { name: 'Vorderachse', x: 4.2, raeder: [4.2], leer: 2400, max: 4300 },
       hinten: { name: 'Hinterachse', x: -1.0, raeder: [-1.0], leer: 1800, max: 5600 },
     } },
+  { id: 'sattel_bord', name: 'Sattelauflieger, offene Pritsche mit Bordwänden (13,6 m)', laenge: 13.6, breite: 2.48, hoehe: 1.2, breiteAussen: 2.55, gesamtlaenge: 16.5, laengeMax: 20.75, nutzlast: 25000, zurrpunktLC: 2000, achsen: [-4.4, -3.1, -1.8], haus: false, bord: 0.8,
+    achslast: {
+      art: 'sattel', zapfen: { x: 6.3, leer: 2300 },
+      aggregat: { name: 'Achsaggregat Auflieger', x: -3.1, raeder: [-4.4, -3.1, -1.8], leer: 4200, max: 24000 },
+      vorn: { name: 'Vorderachse Zugmaschine', x: 8.7, raeder: [8.7], leer: 5500, max: 8000 },
+      antrieb: { name: 'Antriebsachse Zugmaschine', x: 5.8, raeder: [5.8], leer: 2000, max: 11500 },
+    } },
+  { id: 'gliederzug', name: 'Gliederzug: Motorwagen + Deichselanhänger (2 × 7,3 m)', zugLaenge: 18.75, abstand: 1.1,
+    teile: [
+      { teil: 'mw', teilName: 'Motorwagen', laenge: 7.3, breite: 2.48, hoehe: 1.15, breiteAussen: 2.55, gesamtlaenge: 18.75, laengeMax: 18.75, nutzlast: 13000, zurrpunktLC: 2000, achsen: [-2.2, -0.9], haus: true, bord: 0.6,
+        achslast: {
+          art: 'einzel',
+          vorn: { name: 'Vorderachse', x: 4.95, raeder: [4.95], leer: 5600, max: 8000 },
+          hinten: { name: 'Hinterachsen (Doppelachse)', x: -1.55, raeder: [-2.2, -0.9], leer: 3900, max: 19000 },
+        } },
+      { teil: 'anh', teilName: 'Deichselanhänger', anhaenger: 'deichsel', laenge: 7.3, breite: 2.48, hoehe: 1.15, breiteAussen: 2.55, gesamtlaenge: 18.75, laengeMax: 18.75, nutzlast: 12000, zurrpunktLC: 2000, achsen: [2.4, -2.4], haus: false, bord: 0.6,
+        achslast: {
+          art: 'einzel', anhaenger: true,
+          vorn: { name: 'Vorderachse Anhänger (Drehschemel)', x: 2.4, raeder: [2.4], leer: 2000, max: 9000 },
+          hinten: { name: 'Hinterachse Anhänger', x: -2.4, raeder: [-2.4], leer: 2000, max: 9000 },
+        } },
+    ] },
+  { id: 'zentralachs', name: 'Motorwagen + Zentralachsanhänger (7,3 m + 7,7 m)', zugLaenge: 18.75, abstand: 1.4,
+    teile: [
+      { teil: 'mw', teilName: 'Motorwagen', laenge: 7.3, breite: 2.48, hoehe: 1.15, breiteAussen: 2.55, gesamtlaenge: 18.75, laengeMax: 18.75, nutzlast: 13000, zurrpunktLC: 2000, achsen: [-2.2, -0.9], haus: true, bord: 0.6,
+        achslast: {
+          art: 'einzel',
+          vorn: { name: 'Vorderachse', x: 4.95, raeder: [4.95], leer: 5600, max: 8000 },
+          hinten: { name: 'Hinterachsen (Doppelachse)', x: -1.55, raeder: [-2.2, -0.9], leer: 3900, max: 19000 },
+        } },
+      // Zentralachsanhänger: Tandemachse nahe der Mitte, starre Deichsel; ein Teil der Last ruht als Stützlast auf der Kupplung
+      { teil: 'anh', teilName: 'Zentralachsanhänger', anhaenger: 'zentral', laenge: 7.7, breite: 2.48, hoehe: 1.15, breiteAussen: 2.55, gesamtlaenge: 18.75, laengeMax: 18.75, nutzlast: 12000, zurrpunktLC: 2000, achsen: [0.25, -1.05], haus: false, bord: 0.6,
+        achslast: {
+          art: 'zentral', anhaenger: true,
+          kupplung: { name: 'Stützlast an der Kupplung', x: 3.85 + 2.2, leer: 250, max: 1000 },
+          aggregat: { name: 'Tandemachse Anhänger', x: -0.4, raeder: [0.25, -1.05], leer: 3500, max: 18000 },
+        } },
+    ] },
+  { id: 'transporter', name: 'Transporter 3,5 t, Pritsche (4,3 m)', laenge: 4.3, breite: 2.1, hoehe: 0.95, breiteAussen: 2.2, gesamtlaenge: 6.9, laengeMax: 20.75, nutzlast: 1200, zurrpunktLC: 400, achsen: [-0.9], haus: true, bord: 0.4,
+    rad: { vorn: 0.35, hinten: 0.35 }, kabine: { l: 1.9, h: 2.2 }, traegerH: 0.15,
+    achslast: {
+      art: 'einzel',
+      vorn: { name: 'Vorderachse', x: 3.2, raeder: [3.2], leer: 1250, max: 1800 },
+      hinten: { name: 'Hinterachse', x: -0.9, raeder: [-0.9], leer: 1050, max: 2200 },
+    } },
+  // Semi-Tieflader: nur das Tiefbett ist Ladefläche; Schwanenhals vorne, Hinterwagen mit Achsen hinter dem Bett
+  { id: 'tieflader', name: 'Semi-Tieflader, Tiefbett (6,4 m)', laenge: 6.4, breite: 2.54, hoehe: 0.65, breiteAussen: 2.55, gesamtlaenge: 17.0, laengeMax: 20.75, nutzlast: 30000, zurrpunktLC: 5000, achsen: [-6.0, -5.0, -4.0], haus: false, tief: true,
+    rad: { hinten: 0.4 }, hausHinten: 7.6,
+    achslast: {
+      art: 'sattel', zapfen: { x: 6.7, leer: 3500 },
+      aggregat: { name: 'Achsaggregat Tieflader', x: -5.0, raeder: [-6.0, -5.0, -4.0], leer: 7000, max: 27000 },
+      vorn: { name: 'Vorderachse Zugmaschine', x: 9.1, raeder: [9.1], leer: 6000, max: 8000 },
+      antrieb: { name: 'Antriebsachse Zugmaschine', x: 6.2, raeder: [6.2], leer: 2500, max: 11500 },
+    } },
 ];
+
+/** Ladefläche eines Fahrzeugs: bei Zügen der gewählte Teil (Motorwagen oder Anhänger), mit Verweis auf den Zug */
+export function ladeflaeche(f, teil) {
+  if (!f.teile) return f;
+  const t = f.teile.find((x) => x.teil === teil) ?? f.teile[0];
+  return { ...t, id: `${f.id}:${t.teil}`, name: `${f.name} – ${t.teilName}`, zug: f };
+}
+/** Alle Ladeflächen (Einzelfahrzeuge und die Teile der Züge) */
+export const LADEFLAECHEN = FAHRZEUGE.flatMap((f) => (f.teile ? f.teile.map((t) => ladeflaeche(f, t.teil)) : [f]));
 
 export const LADEGUT = [
   { art: 'holzkiste', name: 'Holzkiste', form: 'quader', material: 'holz', masse: 800, l: 1.2, b: 0.8, h: 1.0 },
@@ -95,9 +158,10 @@ export const MATERIALIEN = { holz: 'Holz', stahl: 'Stahl', kunststoff: 'Kunststo
 export function beispiel(fahrzeugId) {
   const objekte = [], gurte = [];
   let n = 0;
-  const neu = (vorlage, x, z, drehung = 0) => { const o = { ...vorlage, typ: vorlage.typ ?? 'ladung', id: `o${++n}`, x, z, drehung }; objekte.push(o); return o; };
+  const neu = (vorlage, x, z, drehung = 0, mehr = {}) => { const o = { ...vorlage, typ: vorlage.typ ?? 'ladung', id: `o${++n}`, x, z, drehung, ...mehr }; delete o.info; objekte.push(o); return o; };
   const vorlage = (art) => LADEGUT.find((v) => v.art === art) ?? HILFSMITTEL.find((v) => v.art === art);
-  if (fahrzeugId === 'sattel') {
+  const f = LADEFLAECHEN.find((x) => x.id === fahrzeugId) ?? FAHRZEUGE.find((x) => x.id === fahrzeugId) ?? FAHRZEUGE[0];
+  if (f.id === 'sattel' || f.id === 'sattel_bord') {
     // vier Reihen Mauersteine auf Paletten quer, an die Stirnwand geschoben, je Reihe ein Gurt
     for (let i = 0; i < 4; i++) {
       const x = 6.8 - 0.4 - i * 0.8;
@@ -107,10 +171,24 @@ export function beispiel(fahrzeugId) {
     neu(vorlage('rhm'), -1.5, 0, 0);
     const rolle = neu(vorlage('papierrolle'), -1.5, 0);
     gurte.push({ id: 'g5', x: rolle.x - 0.3, stf: 500, lc: 2500, zweiRatschen: false }, { id: 'g6', x: rolle.x + 0.3, stf: 500, lc: 2500, zweiRatschen: false });
+  } else if (f.id === 'transporter') {
+    // eine verbänderte EPAL mit Kartons auf RHM an der Stirnwand, ein Gurt
+    neu(vorlage('rhm'), 1.55, 0);
+    neu(vorlage('europalette'), 1.55, 0, 0, { verbaendert: true });
+    neu(vorlage('kartons'), 1.55, 0);
+    gurte.push({ id: 'g1', x: 1.55, stf: 250, lc: 2500, zweiRatschen: false });
+  } else if (f.id === 'tieflader') {
+    // Maschine auf RHM, mit vier Ketten diagonal gezurrt
+    neu({ ...vorlage('rhm'), l: 1.6, b: 1.0 }, 0, 0);
+    const m = neu(vorlage('maschine'), 0, 0);
+    for (const [i, ecke] of ['vl', 'vr', 'hl', 'hr'].entries()) gurte.push({ id: `k${i + 1}`, art: 'direkt', variante: 'diagonal', gruppe: 'z1', ziel: m.id, ecke, abstand: 1.0, anschlag: 0.5, lc: 4000, stf: 500, mittel: 'kette8' });
   } else {
-    const vorne = fahrzeugId === 'klein' ? 3.1 : 3.65;
+    // IBC auf RHM und Fässer auf EPAL; beim Zentralachsanhänger um die Achse herum (Stützlast klein halten)
+    const zentral = f.achslast?.art === 'zentral';
+    const vorne = zentral ? 1.2 : f.laenge / 2;
     for (const z of [-0.55, 0.55]) { neu({ ...vorlage('rhm'), l: 1.2, b: 1.0 }, vorne - 0.6, z); neu(vorlage('ibc'), vorne - 0.6, z); }
     gurte.push({ id: 'g1', x: vorne - 0.6, stf: 500, lc: 2500, zweiRatschen: false });
+    if (zentral) gurte.push({ id: 'g1b', x: vorne - 0.3, stf: 500, lc: 2500, zweiRatschen: false }, { id: 'g1c', x: vorne - 0.9, stf: 500, lc: 2500, zweiRatschen: false });
     const x = vorne - 1.2 - 0.6;
     neu(vorlage('europalette'), x, -0.55); neu(vorlage('fass'), x - 0.3, -0.55); neu(vorlage('fass'), x + 0.3, -0.55);
     neu(vorlage('europalette'), x, 0.55); neu(vorlage('fass'), x - 0.3, 0.55); neu(vorlage('fass'), x + 0.3, 0.55);

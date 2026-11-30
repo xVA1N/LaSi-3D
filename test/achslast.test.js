@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lasten, pruefeAchslasten, lastverteilungsplan, schwerpunkt } from '../src/achslast.js';
-import { FAHRZEUGE, beispiel } from '../src/daten.js';
+import { FAHRZEUGE, LADEFLAECHEN, beispiel } from '../src/daten.js';
 
 const fz = (id) => FAHRZEUGE.find((f) => f.id === id);
 const last = (o) => ({ id: 'a', typ: 'ladung', masse: o.m, x: o.x, z: 0, l: 1, b: 1, h: 1 });
@@ -45,9 +45,21 @@ test('Lastverteilungsplan: Höchstmasse je Schwerpunktlage, nie über der Nutzla
 });
 
 test('Mitgelieferte Beispiele halten die Achslasten ein', () => {
-  for (const f of FAHRZEUGE) {
+  for (const f of LADEFLAECHEN) {
     const r = pruefeAchslasten({ objekte: beispiel(f.id).objekte, fahrzeug: f });
     assert.deepEqual({ f: f.id, m: r.meldungen }, { f: f.id, m: [] });
   }
   assert.equal(schwerpunkt([]).masse, 0);
+});
+
+test('Zentralachsanhänger: Stützlast steigt mit Ladung vorne, Deichsel hebt bei Ladung hinten ab', () => {
+  const anh = LADEFLAECHEN.find((f) => f.id === 'zentralachs:anh');
+  const kiste = (x, masse) => ({ id: 'k', typ: 'ladung', masse, l: 1.2, b: 1, h: 1, x, z: 0, drehung: 0 });
+  const vorne = pruefeAchslasten({ objekte: [kiste(3.2, 3000)], fahrzeug: anh });
+  assert.ok(vorne.meldungen.some((m) => m.text.includes('Stützlast zu hoch')));
+  const hinten = pruefeAchslasten({ objekte: [kiste(-3.2, 3000)], fahrzeug: anh });
+  assert.ok(hinten.meldungen.some((m) => m.art === 'stuetzlast'));
+  const mitte = pruefeAchslasten({ objekte: [kiste(-0.2, 3000)], fahrzeug: anh });
+  assert.equal(mitte.ok, true);
+  assert.equal(mitte.lenkanteil, null); // Anhänger: keine Lenkachsen-Regel
 });
