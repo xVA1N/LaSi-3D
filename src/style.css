@@ -269,3 +269,10 @@ li.pflicht { color: #b26a00; }
 .lr-knopf { padding: 1px 8px; font-size: .78rem; border-radius: 6px; background: var(--knopf); color: var(--knopf-text); vertical-align: 1px; }
 .marke.kette { transform: translate(-100%, -50%); font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: var(--karte); color: var(--text); box-shadow: 0 1px 3px #0003; }
 .marke.kette.luecke { background: #fff3c4; color: #5b4a00; }
+.speichern-zeile { display: flex; gap: 6px; margin-bottom: 8px; }
+.speichern-zeile input { flex: 1; min-width: 0; padding: 9px; font: inherit; color: var(--text); background: var(--hg); border: 1px solid var(--rand); border-radius: 10px; }
+.gespeichert { list-style: none; margin: 0 0 8px; padding: 0; }
+.gespeichert li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--rand); font-size: .9rem; }
+.gespeichert li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gespeichert li small { color: var(--leise); }
+.gespeichert button { padding: 5px 9px; font-size: .8rem; }
