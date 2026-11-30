@@ -674,6 +674,31 @@ export function pruefe({ objekte, gurte, flaeche }) {
     return anschlag;
   };
   const vorne = kette(true), hinten = kette(false);
+  // Bordwände: seitlicher Formschluss, wenn Ladung (unterhalb der Bordwandoberkante) an der Bordwand oder an
+  // Ladung anliegt, die selbst an der Bordwand steht. Anlage längs über mindestens die halbe Länge.
+  const bord = flaeche.bord ?? 0;
+  const seitAn = (a, b) => {
+    const anlage = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+    const hoch = a.y0 == null || b.y0 == null ? 1 : Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return anlage >= MIN_ANLAGE * Math.min(a.x1 - a.x0, b.x1 - b.x0) - 1e-9 && hoch > 0.05;
+  };
+  const seitKette = (links) => {
+    const an = new Set();
+    if (!bord) return an;
+    let weiter = true;
+    while (weiter) {
+      weiter = false;
+      for (const e of glieder) {
+        if (an.has(e.id)) continue;
+        const anWand = (e.f.y0 ?? 0) < bord - 0.05 && luecke(links ? e.f.z0 + B / 2 : B / 2 - e.f.z1);
+        const anNachbar = glieder.some((n) => an.has(n.id) && seitAn(e.f, n.f) && luecke(links ? e.f.z0 - n.f.z1 : n.f.z0 - e.f.z1));
+        if (anWand || anNachbar) { an.add(e.id); weiter = true; }
+      }
+    }
+    return an;
+  };
+  const bordLinks = seitKette(true), bordRechts = seitKette(false);
+  const bordLast = { links: 0, rechts: 0 };
   const balkenLast = new Map();
 
   let stirnwandLast = 0;
@@ -690,7 +715,15 @@ export function pruefe({ objekte, gurte, flaeche }) {
       const brauch = Math.max(0, (c - mu * cz) * M * G * SICHERHEIT_NIEDERZURREN[r]);
       const anschlagVon = (id) => (r === 'vorwaerts' ? vorne.get(id) : r === 'rueckwaerts' ? hinten.get(id) : null);
       const anschlag = anschlagVon(e.id);
-      const formschluss = !!anschlag;
+      // zur Seite: Formschluss nur, wenn beide Seiten an einer Bordwand (bzw. über Ladung daran) anliegen
+      const bl = r === 'seitlich' && bordLinks.has(e.id), br = r === 'seitlich' && bordRechts.has(e.id);
+      const formschluss = !!anschlag || (bl && br);
+      if (bl || br) {
+        const unten = e.unten && (bl ? bordLinks : bordRechts).has(e.unten.id);
+        const lastBord = unten ? 0 : Math.max(0, (c - mu * cz) * M * G);
+        if (bl) bordLast.links += lastBord;
+        if (br) bordLast.rechts += lastBord;
+      }
       // Last auf Stirnwand/Sperrbalken; liegt die Einheit auf einer, die am selben Anschlag steht, ist sie dort schon gezählt
       const schonGezaehlt = e.unten && anschlagVon(e.unten.id) === anschlag;
       const last = schonGezaehlt ? 0 : Math.max(0, (c - mu * cz) * M * G);
@@ -700,7 +733,8 @@ export function pruefe({ objekte, gurte, flaeche }) {
       // Nach EN 12195-1 wird jedes Verfahren für sich gerechnet: Direktzurrungen untereinander addiert,
       // aber nie mit Niederzurren. Es zählt das Verfahren, das allein reicht (bzw. das günstigere).
       // Seitlich zählt die schwächere der beiden Seiten.
-      const direkt = r === 'seitlich' ? Math.min(b.direkt.rechts, b.direkt.links) : b.direkt[r];
+      // Liegt die Ladung nur an einer Bordwand an, muss die Zurrung nur noch zur anderen Seite halten
+      const direkt = r !== 'seitlich' ? b.direkt[r] : bl && !br ? b.direkt.rechts : br && !bl ? b.direkt.links : Math.min(b.direkt.rechts, b.direkt.links);
       const brauchDirekt = Math.max(0, (c - mu * F_MU_DIREKT * cz) * M * G);
       const verfahren = { nieder: { brauch, hat: reib }, direkt: { brauch: brauchDirekt, hat: direkt } };
       const d = { brauch, hat: reib, formschluss, rollt, methode: 'nieder', verfahren, ok: formschluss || brauch <= reib + 1e-6, auslastung: brauch === 0 ? 0 : reib > 0 ? brauch / reib : Infinity };
@@ -809,6 +843,11 @@ export function pruefe({ objekte, gurte, flaeche }) {
     if (last > (b.lc ?? 800) * 10 + 1e-6) hinweise.push({ art: 'sperrbalken', id: b.id, text: `${b.name} überlastet: ${Math.round(last / 10)} daN, zulässig ${b.lc ?? 800} daN. Weiteren Balken setzen oder zusätzlich zurren.` });
   }
   const stirnwandMax = stirnwandKraft(flaeche.nutzlast);
+  // Bordwände (Seitenwände) nach EN 12642 Code L: je Seite 30 % der Nutzlast
+  const bordMax = 0.3 * (flaeche.nutzlast > 0 ? flaeche.nutzlast : 0) * G;
+  for (const [seite, last] of Object.entries(bordLast)) {
+    if (bord && bordMax > 0 && last > bordMax + 1e-6) hinweise.push({ art: 'bordwand', text: `Bordwand ${seite} überlastet: ${Math.round(last / 10)} daN, zulässig ${Math.round(bordMax / 10)} daN (EN 12642 Code L: 30 % der Nutzlast).` });
+  }
   if (stirnwandLast > stirnwandMax + 1e-6) hinweise.push({ art: 'stirnwand', text: `Last auf die Stirnwand ${Math.round(stirnwandLast / 10)} daN, zulässig sind ${Math.round(stirnwandMax / 10)} daN (EN 12642 Code L: 40 % der Nutzlast, höchstens 5000 daN).` });
   for (let i = 0; i < einheiten.length; i++) {
     for (let j = i + 1; j < einheiten.length; j++) {
@@ -817,7 +856,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
     }
   }
 
-  return { ergebnisse, gurte: gurtInfo, zurrpunkte: zurrpunktInfo, lage, stirnwandLast, stirnwandMax, balkenLast, hinweise, ok: ergebnisse.every((e) => e.ok) && !hinweise.some((h) => h.art !== 'gurt') };
+  return { ergebnisse, gurte: gurtInfo, zurrpunkte: zurrpunktInfo, lage, stirnwandLast, stirnwandMax, balkenLast, bordLast, bordMax, hinweise, ok: ergebnisse.every((e) => e.ok) && !hinweise.some((h) => h.art !== 'gurt') };
 }
 
 /**

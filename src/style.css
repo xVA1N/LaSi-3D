@@ -260,3 +260,6 @@ li.pflicht { color: #b26a00; }
 .chips .punkt { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .drei > .feld:has(.chips) { grid-column: 1 / -1; }
 .pad[hidden] { display: none; }
+.teilwahl[hidden] { display: none; }
+.teilwahl { background: var(--karte); border-radius: 999px; padding: 3px; box-shadow: 0 1px 4px #0003; gap: 3px; }
+.teilwahl button { padding: 5px 10px; font-size: .8rem; border: 0; }

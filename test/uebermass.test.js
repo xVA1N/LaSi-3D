@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stapeln } from '../src/modell.js';
 import { pruefeUebermass } from '../src/uebermass.js';
-import { FAHRZEUGE } from '../src/daten.js';
+import { FAHRZEUGE, LADEFLAECHEN, beispiel as beispielDaten } from '../src/daten.js';
 
 const sattel = FAHRZEUGE.find((f) => f.id === 'sattel');
 const kiste = (id, x, mehr = {}) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 800, l: 1.2, b: 1.0, h: 1.0, x, z: 0, drehung: 0, ...mehr });
@@ -58,7 +58,7 @@ test('Seitlicher Überstand über 40 cm verlangt Leuchten', () => {
 
 test('Mitgelieferte Beispiele liegen in Gewicht und Maßen im Rahmen', async () => {
   const { beispiel } = await import('../src/daten.js');
-  for (const f of FAHRZEUGE) {
+  for (const f of LADEFLAECHEN) {
     const { objekte } = beispiel(f.id);
     const r = pruefeUebermass({ objekte, lage: stapeln(objekte), fahrzeug: f });
     assert.deepEqual({ f: f.id, m: r.meldungen }, { f: f.id, m: [] });
