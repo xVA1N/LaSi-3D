@@ -17,6 +17,7 @@
       <span>Simulator: Ladung platzieren, sichern und mit Fahrt prüfen</span>
       <span class="los">Öffnen →</span>
     </a>
+    <a class="karte uebung-karte" href="#uebung"><i>★</i><span><b>Übungsaufgaben</b><small>7 Aufgaben mit Prüfung, Tipp und Musterlösung – vom ersten Gurt bis zur Stützlast</small></span></a>
     <h2>Berechnung durchführen</h2>
     <div id="rechnerliste" class="rechnerliste"></div>
     <p class="hinweis">Lernhilfe nach dem Verfahren der EN 12195-1. Reibbeiwerte sind Richtwerte. Im Einsatz gelten Norm, Zertifikate und Herstellerangaben.</p>
@@ -50,6 +51,7 @@
         <div class="chips" id="anzeige" role="group" aria-label="Anzeige ein- und ausschalten"></div>
       </div>
       <div id="fahrtband" class="fahrtband" hidden aria-live="polite"></div>
+      <div id="uebungsband" class="uebungsband" hidden aria-live="polite"></div>
       <div id="platzleiste" class="leiste platzleiste" hidden></div>
       <div id="mini" class="mini" hidden aria-label="Übersicht der ganzen Ladefläche"></div>
 
@@ -106,6 +108,11 @@
           <button id="beispiel" type="button" class="leise">Beispiel laden</button>
           <button id="leeren" type="button" class="leise">Alles entfernen</button>
         </div>
+      </section>
+
+      <section class="block">
+        <h2>Übungen</h2>
+        <div class="knoepfe"><button id="uebung-knopf" type="button" class="leise">★ Übungsaufgabe wählen</button></div>
       </section>
 
       <section class="block">
