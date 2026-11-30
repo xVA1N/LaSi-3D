@@ -25,7 +25,7 @@ export const UEBUNGEN = [
     tipp: '„An Wand“ schieben oder die Lücke mit einem Staupolster füllen, dann RHM darunter.',
     sterne: { gurte: [1, 2, 3] },
     start() { const b = baukasten(); for (const z of [-0.55, 0.55]) b.neu('ibc', 2.45, z); b.gurt(2.45); return b; },
-    loesung() { const b = baukasten(); for (const z of [-0.55, 0.55]) { b.neu('rhm', 3.05, z, { l: 1.2, b: 1.0 }); b.neu('ibc', 3.05, z); } b.gurt(3.05); return b; },
+    loesung() { const b = baukasten(); for (const z of [-0.55, 0.55]) { b.neu('rhm', 3.05, z, { l: 1.2, b: 1.0 }); b.neu('ibc', 3.05, z); } b.gurt(3.05, { kantenschutz: true }); return b; },
   },
   {
     id: 'fehler', titel: '3 · Finde die Fehler', fahrzeugId: 'sattel', stufe: 'mittel',
@@ -85,7 +85,7 @@ export const UEBUNGEN = [
     tipp: 'Ladung über die Achse holen, Schwerpunkt knapp vor die Achse. Stützlast im Achslast-Kästchen (⚓) beobachten.',
     sterne: { gurte: [2, 3, 4] },
     start() { const b = baukasten(); for (const z of [-0.55, 0.55]) b.neu('ibc', -3.25, z); b.gurt(-3.25); return b; },
-    loesung() { const b = baukasten(); for (const z of [-0.55, 0.55]) { b.neu('rhm', 0.4, z, { l: 1.2, b: 1.0 }); b.neu('ibc', 0.4, z); } b.gurt(0.1); b.gurt(0.7); return b; },
+    loesung() { const b = baukasten(); for (const z of [-0.55, 0.55]) { b.neu('rhm', 0.4, z, { l: 1.2, b: 1.0 }); b.neu('ibc', 0.4, z); } b.gurt(0.1, { kantenschutz: true }); b.gurt(0.7, { kantenschutz: true }); return b; },
   },
 ];
 

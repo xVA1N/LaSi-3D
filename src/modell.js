@@ -174,6 +174,8 @@ export function gurtLage(gurt, einheiten, flaecheBreite) {
 export const F_MU_DIREKT = 0.75;
 // Zurrpunkte für Direktzurren sitzen außen am Rahmen, so weit neben der Ladefläche
 export const ZURRPUNKT_AUSSEN = 0.065;
+/** Querlage der Zurrpunkte: außen am Rahmen, bei Bordwänden innen am Boden (Zurrmulden) */
+export const ankerZ = (flaeche) => flaeche.breite / 2 + (flaeche.bord ? -0.02 : ZURRPUNKT_AUSSEN);
 // Zurrpunkte am Außenrahmen: zulässige Zugkraft LC nach EN 12640 (Fahrzeug über 12 t: 2000 daN).
 // EN 12640: Mehrpunktsysteme (Zurrschienen) müssen die Kräfte an drei Positionen je Meter in derselben Richtung
 // aufnehmen – mehr als 3 belegte Positionen je Meter und Seite sind daher nicht abgedeckt.
@@ -223,7 +225,7 @@ export function kopfReihe(e, einheiten, seite) {
 }
 
 export function kopfLage(g, einheit, verteiler, flaeche) {
-  const L = flaeche.laenge / 2, B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
+  const L = flaeche.laenge / 2, B = ankerZ(flaeche);
   const hinten = g.seite !== 'vorne';
   let x = hinten ? einheit.f.x0 : einheit.f.x1;
   const y0 = einheit.y0 ?? 0;
@@ -276,7 +278,7 @@ export function kopfLage(g, einheit, verteiler, flaeche) {
  * ecke: 'vl' | 'vr' | 'hl' | 'hr' (vorne/hinten, links/rechts)
  */
 export function direktLage(g, einheit, flaeche) {
-  const L = flaeche.laenge / 2, B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
+  const L = flaeche.laenge / 2, B = ankerZ(flaeche);
   const vorne = g.ecke[0] === 'v', links = g.ecke[1] === 'l';
   const f = einheit.f;
   const p = { x: vorne ? f.x1 : f.x0, y: Math.min((einheit.y0 ?? 0) + (g.anschlag ?? 0.3), einheit.hoehe), z: links ? f.z0 : f.z1 };
@@ -297,7 +299,7 @@ export function direktLage(g, einheit, flaeche) {
  * zwei Schenkeln zu dieser Seite: oben von der nahen Oberkante, unten von unter der Mitte.
  */
 export function buchtLage(g, einheit, flaeche) {
-  const B = flaeche.breite / 2 + ZURRPUNKT_AUSSEN, links = g.seite === 'l';
+  const B = ankerZ(flaeche), links = g.seite === 'l';
   const f = einheit.f, zc = (f.z0 + f.z1) / 2;
   const a = { x: g.x, y: 0, z: links ? -B : B };
   const y0 = einheit.y0 ?? 0;
@@ -431,7 +433,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
       // halten außerdem längs als Direktzurrung (LC). Nach Norm werden die Verfahren getrennt gerechnet.
       const netz = netze.find((x) => x.n.id === g.netz);
       if (!netz || !netz.einheiten.length) return mangel(g, { id: g.id, art: 'netzgurt', getroffen: [], winkel: 0 }, 'Netzgurt ohne Netz.');
-      const Bz = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
+      const Bz = ankerZ(flaeche);
       const yRand = Math.max(0.05, netz.oben - 0.3);
       const mitte = (netz.r.x0 + netz.r.x1) / 2;
       const ecke = Math.abs(g.x - netz.r.x0) < 0.15 || Math.abs(g.x - netz.r.x1) < 0.15;
@@ -487,7 +489,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
       const { reihe, flaeche: stirn } = kopfReihe(e, einheiten, g.seite);
       const k = kopfLage(g, stirn, verteiler, flaeche);
       const info = { id: g.id, art: 'kopf', getroffen: reihe.map((x) => x.id), ...k, faktor: undefined };
-      const Bz = flaeche.breite / 2 + ZURRPUNKT_AUSSEN;
+      const Bz = ankerZ(flaeche);
       // Weg: Spanngurt – Treffpunkt – um die Stirnfläche – Treffpunkt – Spanngurt, dazu der Ring über die Oberseite
       const weg = [{ x: k.ankerX, y: 0, z: -Bz }, { x: k.xJ, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z1 }, { x: k.xJ, y: k.y, z: k.z1 }, { x: k.ankerX, y: 0, z: Bz }];
       const ring = [{ x: k.xJ, y: k.y, z: k.z0 }, { x: k.xJ, y: k.ringOben, z: k.z0 }, { x: k.xJ, y: k.ringOben, z: k.z1 }, { x: k.xJ, y: k.y, z: k.z1 }];
@@ -558,7 +560,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
     // Über einem Netz liegt der Gurt auf dem Netz – auch zwischen zwei Reihen trägt das Netz
     const netzX = netze.find((x) => g.x > x.r.x0 && g.x < x.r.x1 && x.einheiten.length);
     const basis = netzX ? einheiten.map((e) => (netzX.einheiten.includes(e) ? { ...e, f: { ...e.f, x0: netzX.r.x0, x1: netzX.r.x1 } } : e)) : einheiten;
-    const gl0 = gurtLage(g, basis, B);
+    const gl0 = gurtLage(g, basis, flaeche.bord ? 2 * ankerZ(flaeche) : B);
     const gl = { ...gl0, getroffen: gl0.getroffen.map((x) => einheiten.find((e) => e.id === x.id)) };
     const info = { id: g.id, winkel: gl.winkel, getroffen: gl.getroffen.map((e) => e.id), hoehe: gl.hoehe ?? 0, z0: gl.z0, z1: gl.z1, weg: gl.weg };
     if (!gl.getroffen.length) return mangel(g, info, 'Gurt liegt auf keiner Ladung.');
@@ -569,6 +571,9 @@ export function pruefe({ objekte, gurte, flaeche }) {
     const hindernis = durch(weg, new Set(gedrueckt.flatMap((e) => e.mitglieder.map((m) => m.id))));
     if (hindernis) return mangel(g, info, `Gurt läuft durch ${hindernis.name}.`);
     if (g.stf > g.lc / 2) hinweise.push({ art: 'gurt', id: g.id, text: `S_TF ${g.stf} daN ist mehr als 0,5 · LC; gerechnet wird mit ${g.lc / 2} daN.` });
+    // Empfindliche oder scharfe Kanten (Karton, Papier, Kunststoff, Stahl): Kantenschutz empfehlen
+    const kanten = gl.getroffen.flatMap((e) => e.mitglieder).filter((m) => m.typ === 'ladung' && ['papier', 'kunststoff', 'stahl'].includes(m.material) && m.form !== 'zylinder' && m.form !== 'rohr');
+    if (!g.kantenschutz && kanten.length) hinweise.push({ art: 'gurt', id: g.id, text: `Kantenschutz verwenden: Gurt läuft über Kanten von ${[...new Set(kanten.map((m) => m.name.split(/[ ,]/)[0]))].join(', ')}.` });
     // Die Vorspannkraft wirkt an beiden Zurrpunkten; sie darf die zulässige Zugkraft des Zurrpunkts nicht übersteigen
     const sinL = (a, b) => { const dz = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]); return dz <= 1e-6 ? 1 : dy / Math.hypot(dz, dy); };
     const grad = (x) => (Math.asin(Math.min(1, x)) * 180) / Math.PI;
