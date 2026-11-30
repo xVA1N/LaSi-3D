@@ -3,6 +3,7 @@ import { niederzurren, zurrwinkel, K_FAKTOR } from './berechnung.js';
 import { sicherungskraft, diagonalzurren, kippen, belastungswinkel } from './rechner.js';
 import { REIBWERTE, MU_RHM } from './modell.js';
 import { MATERIALIEN } from './daten.js';
+import { LERNKARTEN, tabellen } from './lernen.js';
 
 const $ = (id) => document.getElementById(id);
 const zahl = (v, nk = 0) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }) : '–');
@@ -255,6 +256,31 @@ const RECHNER = [
       };
     },
   },
+  {
+    id: 'stirnwand', titel: 'Stirnwand (Formschluss)', symbol: '▮', kurz: 'Hält die Stirnwand die Ladung nach vorne?',
+    felder: [
+      ['masse', 'Masse der Ladung an der Stirnwand', 8000, 'kg', 100],
+      ['paarung', 'Reibpaarung', String(REIBWERTE.holz.boden), PAARUNGEN],
+      ['mu', 'Eigener Reibbeiwert μ', 0.4, '', 0.05, (w) => w.paarung === 'eigen'],
+      ['nutzlast', 'Nutzlast des Fahrzeugs (Fahrzeugschein)', 24000, 'kg', 500],
+      ['code', 'Aufbau nach EN 12642', 'L', [['L', 'Code L (40 % der Nutzlast, max. 5000 daN)'], ['XL', 'Code XL (50 % der Nutzlast)']]],
+    ],
+    rechne(w) {
+      const mu = w.paarung === 'eigen' ? w.mu : Number(w.paarung);
+      const kraft = (Math.max(0, 0.8 - mu) * w.masse * 9.81) / 10;
+      const zul = w.code === 'XL' ? (0.5 * w.nutzlast * 9.81) / 10 : Math.min(5000, (0.4 * w.nutzlast * 9.81) / 10);
+      const ok = kraft <= zul + 1e-9;
+      return {
+        haupt: ok ? `Stirnwand hält: ${zahl(kraft, 0)} von ${zahl(zul, 0)} daN` : `Zu viel für die Stirnwand: ${zahl(kraft, 0)} von ${zahl(zul, 0)} daN`,
+        ok,
+        zeilen: [['Kraft nach vorne', `${zahl(kraft, 0)} daN`, true], ['zulässig', `${zahl(zul, 0)} daN`, false], ['Auslastung', `${zahl((kraft / zul) * 100, 0)} %`, false]],
+        weg: weg('', `${v('F')} = (0,8 − ${v('μ')}) · ${v('m')} · ${v('g')}`,
+          [`${v('F')} = (0,8 − ${zahl(mu, 2)}) · ${zahl(w.masse, 0)} kg · 9,81 m/s² = <b>${zahl(kraft, 0)} daN</b>`,
+            w.code === 'XL' ? `zulässig = 0,5 · ${zahl(w.nutzlast, 0)} kg · 9,81 = <b>${zahl(zul, 0)} daN</b>` : `zulässig = min(0,4 · ${zahl(w.nutzlast, 0)} kg · 9,81; 5000 daN) = <b>${zahl(zul, 0)} daN</b>`],
+          'Liegt die Ladung lückenlos an der Stirnwand, nimmt diese die Kraft nach vorne auf (Formschluss). Reicht sie nicht, zusätzlich zurren – nach hinten und zur Seite muss ohnehin gesichert werden.'),
+      };
+    },
+  },
 ];
 
 // ---------- Startseite ----------
@@ -298,17 +324,50 @@ function zeigeRechner(r) {
   aktualisiere();
 }
 
+// ---------- Lernkarten ----------
+function zeigeLernkarten() {
+  let reihe = LERNKARTEN.map((_, i) => i), pos = 0, offen = false, gewusst = 0;
+  const mische = () => { reihe = reihe.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); pos = 0; gewusst = 0; offen = false; };
+  const male = () => {
+    const [frage, antwort] = LERNKARTEN[reihe[pos]];
+    $('rechner-inhalt').innerHTML = `<h1><span class="sym">?</span> Lernkarten</h1><p class="unter">Karte ${pos + 1} von ${reihe.length} · gewusst: ${gewusst}</p>
+      <button type="button" class="lernkarte ${offen ? 'offen' : ''}" id="karte"><span class="frage">${frage}</span>${offen ? `<span class="antwort">${antwort}</span>` : '<span class="werte">Antippen zum Umdrehen</span>'}</button>
+      <div class="knoepfe">${offen ? '<button type="button" data-k="gewusst">✓ Gewusst</button><button type="button" class="leise" data-k="weiter">✗ Noch nicht</button>' : ''}
+        <button type="button" class="leise" data-k="zurueck">← Zurück</button><button type="button" class="leise" data-k="mischen">Mischen</button></div>`;
+  };
+  $('rechner-inhalt').onclick = (ev) => {
+    if (ev.target.closest('#karte')) { offen = !offen; male(); return; }
+    const k = ev.target.closest('[data-k]')?.dataset.k;
+    if (k === 'gewusst') { gewusst++; pos = (pos + 1) % reihe.length; offen = false; }
+    if (k === 'weiter') { pos = (pos + 1) % reihe.length; offen = false; }
+    if (k === 'zurueck') { pos = (pos - 1 + reihe.length) % reihe.length; offen = false; }
+    if (k === 'mischen') mische();
+    if (k) male();
+  };
+  male();
+}
+// ---------- Tabellen ----------
+function zeigeTabellen() {
+  $('rechner-inhalt').onclick = null;
+  $('rechner-inhalt').innerHTML = `<h1><span class="sym">≡</span> Tabellen</h1><p class="unter">Zum Nachschlagen – Werte als Lernhilfe</p>
+    ${tabellen().map((t) => `<section class="rechenweg"><h2>${t.titel}</h2><table class="tabelle"><tr>${t.kopf.map((k) => `<th>${k}</th>`).join('')}</tr>
+      ${t.zeilen.map((z) => `<tr>${z.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>${t.fuss ? `<p class="hinweis">${t.fuss}</p>` : ''}</section>`).join('')}`;
+}
+
 // ---------- Navigation ----------
 let simulatorGeladen = false;
 function zeige() {
   const h = location.hash.replace(/^#/, '');
-  const rechner = h.startsWith('rechner/') && RECHNER.find((r) => r.id === h.slice(8));
+  const seite = h === 'lernkarten' || h === 'tabellen' ? h : null;
+  const rechner = (h.startsWith('rechner/') && RECHNER.find((r) => r.id === h.slice(8))) || (seite && { seite });
   const sim = h === '3d' || h === 'uebung';
   $('start').hidden = sim || !!rechner;
   $('rechner').hidden = !rechner;
   document.querySelector('.layout').hidden = !sim;
   document.body.classList.toggle('sim', sim);
-  if (rechner) zeigeRechner(rechner);
+  if (rechner?.seite === 'lernkarten') zeigeLernkarten();
+  else if (rechner?.seite === 'tabellen') zeigeTabellen();
+  else if (rechner) { $('rechner-inhalt').onclick = null; zeigeRechner(rechner); }
   if (sim && !simulatorGeladen) { simulatorGeladen = true; import('./main.js'); }
   window.scrollTo(0, 0);
 }

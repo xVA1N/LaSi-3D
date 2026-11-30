@@ -287,3 +287,10 @@ li.pflicht { color: #b26a00; }
 .uebungsband.klein p, .uebungsband.klein .tipp-text { display: none; }
 .uebungsliste button { display: block; width: 100%; text-align: left; margin-bottom: 6px; background: var(--feld); color: var(--text); }
 .uebungsliste small { display: block; font-weight: 400; color: var(--leise); }
+.lernkarte { display: flex; flex-direction: column; gap: 12px; width: 100%; min-height: 200px; margin: 16px 0 12px; padding: 22px 18px; border-radius: 16px; background: var(--karte); color: var(--text); border: 1px solid var(--rand); box-shadow: 0 4px 14px #0002; text-align: left; justify-content: center; }
+.lernkarte .frage { font-size: 1.15rem; font-weight: 700; }
+.lernkarte .antwort { font-size: 1rem; font-weight: 400; color: var(--gut); }
+.lernkarte.offen { border-color: var(--gut); }
+.tabelle { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tabelle th, .tabelle td { border-bottom: 1px solid var(--rand); padding: 6px 4px; text-align: left; vertical-align: top; }
+.tabelle th { color: var(--leise); font-weight: 600; }
