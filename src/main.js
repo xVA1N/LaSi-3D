@@ -4,6 +4,7 @@ import { pruefe, stapeln, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, k
 import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel, ladeflaeche, istLueckenfueller, istBalken, LUECKENFUELLER, BALKEN, ZURRMITTEL_DIREKT } from './daten.js';
 import { methoden } from './methoden.js';
 import { verpacke, entpacke } from './teilen.js';
+import { UEBUNGEN, sterne, zaehleGurte } from './uebungen.js';
 import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, ueberschneidung, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
 import { pruefeUebermass, GRENZEN } from './uebermass.js';
 import { pruefeAchslasten, lastverteilungsplan } from './achslast.js';
@@ -1311,7 +1312,10 @@ function aktualisiereBald() {
   geplant = true;
   requestAnimationFrame(() => { geplant = false; aktualisiere(); });
 }
-function aendere() { speichere(); aktualisiere(); }
+function aendere() {
+  speichere(); aktualisiere();
+  if (uebung && !$('uebungsband').classList.contains('klein')) { $('uebungsband').classList.add('klein'); zeigeUebung(); }
+}
 
 const $ = (id) => document.getElementById(id);
 const zahl = (v, s = 2) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: s });
@@ -2228,6 +2232,8 @@ blattInhalt.addEventListener('click', (ev) => {
     }
   } else if (el.dataset.fahrt) {
     starteFahrt(el.dataset.fahrt);
+  } else if (el.dataset.uebung) {
+    starteUebung(el.dataset.uebung);
   } else if (el.dataset.hilfsmittel) {
     schliesseBlatt();
     const art = el.dataset.hilfsmittel;
@@ -2879,6 +2885,69 @@ function oeffneProtokoll() {
   fenster.document.close();
 }
 $('protokoll-knopf').addEventListener('click', oeffneProtokoll);
+
+// ---------- Übungsaufgaben ----------
+let uebung = null; // { u, tipp, ergebnis }
+function oeffneUebungen() {
+  oeffneBlatt(`<h3 id="blatt-titel">Übungsaufgabe wählen</h3>
+    <div class="uebungsliste">${UEBUNGEN.map((u) => `<button type="button" data-uebung="${u.id}">${esc(u.titel)}<small>${esc(u.stufe)} · ${esc(u.text)}</small></button>`).join('')}</div>
+    <p class="werte">Die aktuelle Beladung wird ersetzt. Mit ↶ kommst du zurück, unter „Speichern“ kannst du sie vorher sichern.</p>${fuss(false)}`);
+}
+function starteUebung(id) {
+  const u = UEBUNGEN.find((x) => x.id === id);
+  if (!u) return;
+  const f = FAHRZEUGE.find((x) => x.id === u.fahrzeugId);
+  const b = u.start();
+  const z = { fahrzeugId: u.fahrzeugId, objekte: b.objekte, gurte: b.gurte };
+  if (f.teile) { z.teil = u.teil ?? f.teile[0].teil; z.teile = Object.fromEntries(f.teile.filter((t) => t.teil !== z.teil).map((t) => [t.teil, { objekte: [], gurte: [] }])); }
+  uebung = { u, tipp: false, ergebnis: null };
+  $('uebungsband').classList.remove('klein');
+  schliesseBlatt();
+  uebernimm(z);
+  zeigeUebung();
+}
+function uebungGeloest() { return ergebnis.ok && uebermass.ok && achs.ok; }
+function zeigeUebung() {
+  const band = $('uebungsband');
+  if (!uebung) { band.hidden = true; return; }
+  const { u } = uebung;
+  band.hidden = false;
+  const e = uebung.ergebnis;
+  band.innerHTML = `<b>★ ${esc(u.titel)}</b><p>${esc(u.text)}</p>
+    ${uebung.tipp ? `<p class="tipp-text">💡 ${esc(u.tipp)}</p>` : ''}
+    <div class="knoepfe"><button type="button" data-ue="pruefen">Prüfen</button><button type="button" class="leise" data-ue="tipp">Tipp</button>
+      <button type="button" class="leise" data-ue="loesung">Lösung zeigen</button><button type="button" class="leise" data-ue="klein">${band.classList.contains('klein') ? 'Mehr' : 'Weniger'}</button><button type="button" class="leise" data-ue="ende">Beenden</button></div>
+    ${e ? `<div class="ergebnis ${e.ok ? 'gut' : 'schlecht'}">${e.text}</div>` : ''}`;
+}
+$('uebungsband').addEventListener('click', (ev) => {
+  const a = ev.target.closest('[data-ue]')?.dataset.ue;
+  if (!a || !uebung) return;
+  if (a === 'tipp') { uebung.tipp = !uebung.tipp; $('uebungsband').classList.remove('klein'); }
+  if (a === 'klein') $('uebungsband').classList.toggle('klein');
+  if (a === 'ende') { uebung = null; zeigeUebung(); return; }
+  if (a === 'loesung') {
+    if (!confirm('Musterlösung anzeigen? Deine Beladung wird ersetzt (mit ↶ zurück).')) return;
+    const b = uebung.u.loesung();
+    uebernimm({ ...zustand, objekte: b.objekte, gurte: b.gurte });
+    uebung.ergebnis = { ok: true, text: `Musterlösung mit ${zaehleGurte(b.gurte)} Zurrmitteln.` };
+  }
+  if (a === 'pruefen') {
+    if (uebungGeloest()) {
+      const st = sterne(uebung.u, zustand.gurte);
+      uebung.ergebnis = { ok: true, text: `✓ Gelöst! ${'★'.repeat(st)}${'☆'.repeat(3 - st)} · ${zaehleGurte(zustand.gurte)} ${zaehleGurte(zustand.gurte) === 1 ? 'Zurrmittel' : 'Zurrmittel'}${st < 3 ? ` – für 3 Sterne höchstens ${uebung.u.sterne.gurte[0]}` : ''}` };
+    } else {
+      const offen = ergebnis.ergebnisse.filter((x) => !x.ok).length;
+      const teile = [offen ? `${offen} Einheit${offen === 1 ? '' : 'en'} nicht gesichert` : '', ergebnis.hinweise.filter((h) => h.art !== 'gurt').length ? 'Mängel bei Gurten oder Hilfsmitteln' : '', uebermass.ok ? '' : 'Gewicht/Maße', achs.ok ? '' : 'Achslasten'].filter(Boolean);
+      uebung.ergebnis = { ok: false, text: `✗ Noch nicht: ${teile.join(' · ')}. Details unter „Prüfung“.` };
+    }
+  }
+  zeigeUebung();
+});
+$('uebung-knopf').addEventListener('click', oeffneUebungen);
+// Startseite → „Übungsaufgaben“
+const uebungAusLink = () => { if (location.hash === '#uebung') { history.replaceState(null, '', `${location.pathname}${location.search}#3d`); oeffneUebungen(); } };
+window.addEventListener('hashchange', uebungAusLink);
+setTimeout(uebungAusLink, 0);
 
 groesse();
 verlauf.letzter = JSON.stringify(zustand); // Ausgangsstand für Rückgängig

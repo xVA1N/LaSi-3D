@@ -303,7 +303,7 @@ let simulatorGeladen = false;
 function zeige() {
   const h = location.hash.replace(/^#/, '');
   const rechner = h.startsWith('rechner/') && RECHNER.find((r) => r.id === h.slice(8));
-  const sim = h === '3d';
+  const sim = h === '3d' || h === 'uebung';
   $('start').hidden = sim || !!rechner;
   $('rechner').hidden = !rechner;
   document.querySelector('.layout').hidden = !sim;
