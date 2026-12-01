@@ -11,7 +11,7 @@ export const LERNKARTEN = [
   ['Was ist f_μ und wann gilt er?', 'Beim Direktzurren wird der Reibbeiwert mit f_μ = 0,75 abgemindert.'],
   ['k-Faktor beim Niederzurren?', 'k = 1,5 mit einer Ratsche (Reibung an den Kanten), k = 2 mit zwei Ratschen bzw. Spannung auf beiden Seiten gemessen.'],
   ['Dürfen Niederzurren und Direktzurren addiert werden?', 'Nein. EN 12195-1 enthält keine Regel für die Kombination – jedes Verfahren muss für sich reichen.'],
-  ['Was ist Formschluss?', 'Die Ladung liegt lückenlos an (Stirnwand, Bordwand, andere Ladung, Füllmittel) und kann nicht rutschen. Kleine Lücken mit Staupolster oder Kantholz füllen.'],
+  ['Was ist Formschluss?', 'Die Ladung liegt an (Stirnwand, Bordwand, andere Ladung, Füllmittel) und kann nicht rutschen. Eine Lücke ist nur so groß erlaubt, dass sich die Ladung darin nicht herausdrehen kann (hier höchstens 15 cm). Größere Lücken mit Staupolster oder Kantholz füllen.'],
   ['Was hält die Stirnwand nach EN 12642 Code L?', '40 % der Nutzlast, höchstens 5000 daN. Bei Code XL 50 % ohne Obergrenze.'],
   ['Was halten Seitenwände/Bordwände nach EN 12642 Code L?', '30 % der Nutzlast (Code XL: 40 %).'],
   ['Zurrpunkte nach EN 12640 bei Fahrzeugen über 12 t?', 'Je Zurrpunkt mindestens 2000 daN (7,5–12 t: 1000 daN, 3,5–7,5 t: 800 daN).'],

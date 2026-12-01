@@ -150,7 +150,7 @@ EN 12195-1 enthält keine Regel für das Kombinieren von Niederzurren und Direkt
 ### Formschluss und Blockverband
 
 - **Formschluss:** Anschläge sind die Stirnwand (nach vorne), Sperr- und Klemmbalken (beide Richtungen) und Bordwände (seitlich). Der Formschluss geht über anliegende Ladung, hochkant stehende EPAL, Staupolster und Kantholz weiter.
-  - Erlaubte Lücke: bis 3 cm.
+  - Erlaubte Lücke: so groß, dass sich die Ladung darin nicht um die Hochachse herausdrehen kann (Lücke < Diagonale − Länge in Schubrichtung), höchstens 15 cm. Beispiel: Kiste 1,2 × 0,8 m → 15 cm, schmale Ladung 1,2 × 0,3 m → 3,7 cm. Runde Ladung, Füllmittel und hochkant EPAL: 3 cm.
   - Anlage über mindestens die halbe Breite des schmaleren Teils, auf gleicher Höhe.
 - **Blockverband:** Hält eine Einheit allein nicht, zählt in Schubrichtung die Sicherung aller Einheiten, die sie anschiebt. Gerechnet wird je Verfahren getrennt.
 - **LaSi-Netz:** Es hält die Einheiten darunter in alle Richtungen als Block zusammen.
@@ -198,7 +198,7 @@ Diese Werte sind **eigene Annahmen oder nicht an der Norm geprüft** und sollten
   - Stahl 0,3, Papier/Karton 0,3, Stein 0,4: nicht geprüft.
   - RHM 0,6: üblicher Wert, maßgebend ist das Zertifikat.
   - Ladung auf Ladung 0,3: Annahme.
-- **Formschluss und Anlage:** Mindestanlage 50 % und Lücke bis 3 cm.
+- **Formschluss und Anlage:** Mindestanlage 50 %; Lücke nach dem Herausdrehen-Kriterium, höchstens 15 cm (verbreitete Praxisangabe, u. a. aus Zertifikaten nach EN 12642 Code XL; keine Norm legt die Lücke fest), runde Ladung 3 cm.
 - **Staupolster** ohne Kraftgrenze.
 - **Blockverband und LaSi-Netz** als vereinfachtes Modell.
 - **Kopflashing:** Treffpunkt 0,35 m hinter der Stirnfläche, Schlaufe bei ¾ der Höhe.
@@ -218,4 +218,5 @@ Diese Werte sind **eigene Annahmen oder nicht an der Norm geprüft** und sollten
 - [Kloska, Schäkel](https://www.kloska.com/wp-content/uploads/2020/07/Schaekel-und-Schwerlastzubehoer-2.pdf): Belastungswinkel
 - [BG BAU, Baustein A 070](https://www.bgbau.de/fileadmin/Medien-Objekte/Medien/Bausteine/a_070/a_070.pdf): Vorspannkraft nicht über der Zugkraft des Zurrpunkts
 - [logistivo](https://logistivo.com/de/ladungssicherung-berechnen-online-sicherungskraft): f_s-Werte
+- [Michael Girbes, Formschluss](https://www.michael-girbes.de/formschluss-und-formschluessig/): Lücke nicht genormt, verbreitet 15 cm (EN 12642 Code XL)
 - StVO § 22, StVZO §§ 32, 34
