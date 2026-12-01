@@ -5,3 +5,4 @@ export const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 export const RNAME = { vorwaerts: 'vorwärts', rueckwaerts: 'rückwärts', seitlich: 'seitlich' };
 export const ZURRART = { diagonal: 'Diagonalzurren', schraeg: 'Schrägzurren', frei: 'Einzelgurt' };
 export const SEITE = { hinten: 'hinten', vorne: 'vorne' };
+export const $ = (id) => document.getElementById(id);
