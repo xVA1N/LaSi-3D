@@ -69,7 +69,17 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 | `src/sim/gurtbau.js` | Zurrmittel in 3D (Gurte, Kopflashing, Direkt-/Buchtlashing, Netz) |
 | `src/sim/protokoll.js` | Ladeprotokoll als HTML |
 | `src/sim/hilfen.js` | Zahlen- und Textformat, `$` |
-| `src/modell.js` | **Berechnung**: Stapeln, Ladeeinheiten, Gurtlagen, Prüfung nach EN 12195-1, Formschluss, Blockverband, Zurrpunkte |
+| `src/modell.js` | **Berechnung** (Sammelstelle, lädt die Teile aus `src/modell/`) |
+| `src/modell/grundlagen.js` | Richtungen, Reibbeiwerte, Grenzen, Fußabdruck, Zurrpunkte |
+| `src/modell/stapel.js` | Stapeln, Reibung der Fugen, Ladeeinheiten, Ladereihen |
+| `src/modell/gurtlage.js` | Lage und Winkel der Gurte (Niederzurren, Kopfschlinge, Direkt-, Buchtlashing) |
+| `src/modell/raum.js` | Freiraum vor/hinter der Ladung, Gurt durch andere Teile |
+| `src/modell/pruefe.js` | Prüfung der Beladung, ruft die Schritte nacheinander auf |
+| `src/modell/gurtwirkung.js` | Schritt 1: Wirkung jedes Gurts auf die Einheiten |
+| `src/modell/zurrpunktlast.js` | Schritt 2: Belastung der Zurrpunkte, höchstens 3 je Meter |
+| `src/modell/formschluss.js` | Schritt 3: Formschluss an Stirnwand, Balken, Bordwänden |
+| `src/modell/richtungen.js` | Schritt 4: Bewertung je Einheit und Richtung, Kippen |
+| `src/modell/blockverband.js` | Schritt 5: LaSi-Netz und Blockverband |
 | `src/berechnung.js` | Grundformeln und Beiwerte (c, f_s, k) |
 | `src/rechner.js` | Formeln der Einzelrechner |
 | `src/achslast.js` | Achslasten (Hebelgesetz), Stützlast, Lastverteilungsplan |
@@ -81,13 +91,14 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 | `src/uebungen.js`, `src/lernen.js` | Übungsaufgaben, Lernkarten, Tabellen |
 | `src/teilen.js` | Beladung als Link (komprimiert) |
 | `src/style.css` | Aussehen (hell/dunkel, Handy) |
-| `test/*.test.js` | Tests der Berechnung (Node) |
+| `test/*.test.js` | Tests der Berechnung (Node), `modell-schritte.test.js` prüft jeden Schritt einzeln |
+| `test/pruefe.snapshot.test.js` | Vergleichstest: über 400 Beladungen müssen genau das gespeicherte Ergebnis liefern (`test/daten/`) |
 | `test/seite.e2e.js` | Browsertest der Seite (Playwright) |
 | `.github/workflows/pages.yml` | baut und veröffentlicht auf GitHub Pages |
 
-**Koordinaten** auf der Ladefläche: `x` in Fahrtrichtung (Stirnwand bei `+L/2`), `y` nach oben, `z` quer (links negativ). Maße in m, Massen in kg, Kräfte in daN (in `modell.js` intern in N).
+**Koordinaten** auf der Ladefläche: `x` in Fahrtrichtung (Stirnwand bei `+L/2`), `y` nach oben, `z` quer (links negativ). Maße in m, Massen in kg, Kräfte in daN (in der Berechnung intern in N).
 
-Berechnung (`modell.js`, `achslast.js`, `uebermass.js`, `aktionen.js`) und Darstellung (`src/sim/`) sind getrennt. Die Dateien haben höchstens rund 300 Zeilen; größer sind nur `modell.js` (Berechnung) und `start.js`. Die Berechnung läuft ohne Browser und wird mit `npm test` geprüft.
+Berechnung (`modell.js`, `achslast.js`, `uebermass.js`, `aktionen.js`) und Darstellung (`src/sim/`) sind getrennt. Die Dateien haben höchstens rund 300 Zeilen (nur `start.js` ist etwas größer). Die Berechnung läuft ohne Browser und wird mit `npm test` geprüft.
 
 ## Entwickeln, testen, veröffentlichen
 
@@ -95,6 +106,7 @@ Berechnung (`modell.js`, `achslast.js`, `uebermass.js`, `aktionen.js`) und Darst
 npm ci                  # Abhängigkeiten (three.js, Vite)
 npm run dev             # Entwicklungsserver
 npm test                # Tests der Berechnung
+NEU=1 node --test test/pruefe.snapshot.test.js   # Vergleichsstand neu schreiben (nur nach gewollter Änderung der Berechnung)
 npm run build           # baut nach dist/
 npm run preview -- --port 4173 &   # gebaute Seite lokal
 npm run e2e             # Browsertest (braucht Playwright mit Chromium)
@@ -181,7 +193,7 @@ Grenzen nach § 22 StVO und § 32 StVZO:
 
 Diese Werte sind **eigene Annahmen oder nicht an der Norm geprüft** und sollten von einer Fachkraft für Ladungssicherung bestätigt werden:
 
-- **Reibbeiwerte** (`REIBWERTE` in `modell.js`):
+- **Reibbeiwerte** (`REIBWERTE` in `src/modell/grundlagen.js`):
   - Holz 0,45, Kunststoff 0,2: nach EN 12195-1 Anhang B aus dem Gedächtnis.
   - Stahl 0,3, Papier/Karton 0,3, Stein 0,4: nicht geprüft.
   - RHM 0,6: üblicher Wert, maßgebend ist das Zertifikat.
