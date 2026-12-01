@@ -48,13 +48,27 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 |---|---|
 | `index.html` | Grundgerüst: Startseite, Rechnerseite, Simulator mit Bedienfeld |
 | `src/start.js` | Startseite, Navigation (`#3d`, `#uebung`, `#rechner/…`, `#lernkarten`, `#tabellen`), Rechner-Oberfläche |
-| `src/main.js` | Simulator: Zustand, Szene und Kameras, Zeichnen, Bedienung (Leiste, Fenster, Ziehen), Fahrt, Speichern/Teilen, Übungen |
+| `src/main.js` | Startet den Simulator (lädt die Teile aus `src/sim/`) |
+| `src/sim/zustand.js` | Beladung, Auswahl, Verlauf, Zugriff auf Fahrzeug und Teile |
+| `src/sim/geteilt.js` | gemeinsame Werte, die mehrere Teile ändern (`st.zustand`, `st.auswahl`, `st.ergebnis` …) |
+| `src/sim/szene.js` | Szene, Kameras (3D und Draufsicht), Fahrzeug, Übersicht |
+| `src/sim/zeichnen.js` | Ladung, Gurte, Stellplätze, Ladereihen, Maßkette, Schwerpunkt, Übermaß zeichnen |
+| `src/sim/marken.js` | Beschriftungen über der Ansicht |
+| `src/sim/anzeige.js` | Prüfen und Anzeigen: Status, Ergebnisliste, Achslasten |
+| `src/sim/leiste.js` | Leiste am ausgewählten Teil |
+| `src/sim/fenster.js`, `blaetter.js` | Fenster von unten: Grundgerüst, Eingaben und Inhalte |
+| `src/sim/hinzufuegen.js` | Neue Teile und Gurte anlegen |
+| `src/sim/ziehen.js` | Antippen, Ziehen, Einrasten, Ansicht umschalten |
+| `src/sim/bedienfeld.js` | Bedienfeld (Fahrzeug, Nutzlast, Zurrpunkte, Knöpfe) |
+| `src/sim/fahrtsim.js` | Fahrt-Simulation und Zeichenschleife |
+| `src/sim/speichern.js` | Speichern, Link teilen, Ladeprotokoll |
+| `src/sim/uebung.js` | Übungsaufgaben im Simulator |
 | `src/sim/bausteine.js` | 3D-Grundbausteine: Materialien, Kästen, Bänder, Räder, Achsen, Europalette, Farben |
 | `src/sim/fahrzeugbau.js` | Fahrzeuge in 3D (Ladefläche, Bordwände, Achsen, Anhänger, Tieflader, Fahrerhaus) |
 | `src/sim/objektbau.js` | Ladegut und Hilfsmittel in 3D |
 | `src/sim/gurtbau.js` | Zurrmittel in 3D (Gurte, Kopflashing, Direkt-/Buchtlashing, Netz) |
 | `src/sim/protokoll.js` | Ladeprotokoll als HTML |
-| `src/sim/hilfen.js` | Zahlen- und Textformat |
+| `src/sim/hilfen.js` | Zahlen- und Textformat, `$` |
 | `src/modell.js` | **Berechnung**: Stapeln, Ladeeinheiten, Gurtlagen, Prüfung nach EN 12195-1, Formschluss, Blockverband, Zurrpunkte |
 | `src/berechnung.js` | Grundformeln und Beiwerte (c, f_s, k) |
 | `src/rechner.js` | Formeln der Einzelrechner |
@@ -73,7 +87,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 
 **Koordinaten** auf der Ladefläche: `x` in Fahrtrichtung (Stirnwand bei `+L/2`), `y` nach oben, `z` quer (links negativ). Maße in m, Massen in kg, Kräfte in daN (in `modell.js` intern in N).
 
-Berechnung (`modell.js`, `achslast.js`, `uebermass.js`, `aktionen.js`) und Darstellung (`main.js`, `src/sim/`) sind getrennt. Die Berechnung läuft ohne Browser und wird mit `npm test` geprüft.
+Berechnung (`modell.js`, `achslast.js`, `uebermass.js`, `aktionen.js`) und Darstellung (`src/sim/`) sind getrennt. Die Dateien haben höchstens rund 300 Zeilen; größer sind nur `modell.js` (Berechnung) und `start.js`. Die Berechnung läuft ohne Browser und wird mit `npm test` geprüft.
 
 ## Entwickeln, testen, veröffentlichen
 
