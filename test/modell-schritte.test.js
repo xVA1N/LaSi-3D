@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G, BEIWERTE_STRASSE, SICHERHEIT_NIEDERZURREN, K_FAKTOR } from '../src/berechnung.js';
-import { F_MU_DIREKT, ZURRPUNKTE_JE_METER } from '../src/modell/grundlagen.js';
+import { F_MU_DIREKT, ZURRPUNKTE_JE_METER, drehLuecke, LUECKE_MAX } from '../src/modell/grundlagen.js';
 import { neuerLauf, gurtWirkung, niederWirkung, kopfWirkung, darunter } from '../src/modell/gurtwirkung.js';
 import { zurrpunktLast } from '../src/modell/zurrpunktlast.js';
-import { formschluss, luecke, anlageQuer, anlageLaengs } from '../src/modell/formschluss.js';
+import { formschluss, luecke, anlageQuer, anlageLaengs, erlaubteLuecke } from '../src/modell/formschluss.js';
 import { bewerteEinheit, kippenVon, neueLasten } from '../src/modell/richtungen.js';
 import { bestesVerfahren, blockverband, netzBlock } from '../src/modell/blockverband.js';
 
@@ -90,9 +90,10 @@ test('Zurrschiene: Stellen im 5-cm-Raster statt im 0,5-m-Raster', () => {
 });
 
 // ---------- Formschluss ----------
-test('Lücke und Anlage: bis 3 cm, mindestens halbe Breite', () => {
+test('Lücke und Anlage: Standard bis 3 cm, mindestens halbe Breite', () => {
   assert.equal(luecke(0.03), true);
   assert.equal(luecke(0.04), false);
+  assert.equal(luecke(0.1, 0.15), true);
   assert.equal(luecke(-0.005), true);
   const a = { z0: 0, z1: 1 }, b = { z0: 0.5, z1: 1.5 }, c = { z0: 0.6, z1: 1.6 };
   assert.equal(anlageQuer(a, b), true);
@@ -110,11 +111,34 @@ test('Formschluss: Kette Kiste – Staupolster – Kiste bis zur Stirnwand', () 
   assert.equal(fs.hinten.size, 0);
 });
 
-test('Formschluss: 5 cm Lücke unterbricht die Kette', () => {
-  const lauf = neuerLauf({ objekte: [kiste('a', stirn - 0.6), kiste('b', stirn - 1.85)], gurte: [], flaeche });
-  const fs = formschluss(lauf);
-  assert.equal(fs.vorne.has('a'), true);
-  assert.equal(fs.vorne.has('b'), false);
+test('Erlaubte Lücke: so groß, dass sich die Ladung nicht herausdrehen kann, höchstens 15 cm', () => {
+  // Kiste 1,2 × 0,8 längs: Diagonale 1,44 m → 24 cm, begrenzt auf 15 cm; quer: 0,8 → 64 cm, ebenfalls 15 cm
+  assert.equal(drehLuecke(1.2, 0.8), LUECKE_MAX);
+  // schmale Ladung 1,2 × 0,3 dreht sich schon ab 3,7 cm heraus
+  assert.ok(Math.abs(drehLuecke(1.2, 0.3) - (Math.hypot(1.2, 0.3) - 1.2)) < 1e-12);
+  assert.ok(drehLuecke(1.2, 0.3) < 0.04);
+  assert.equal(drehLuecke(2, 0.05), 0.01, 'mindestens 1 cm');
+});
+
+test('Formschluss: 10 cm Lücke hält bei einer Kiste, die verkantet; 20 cm nicht', () => {
+  const zehn = formschluss(neuerLauf({ objekte: [kiste('a', stirn - 0.6), kiste('b', stirn - 1.9)], gurte: [], flaeche }));
+  assert.equal(zehn.vorne.get('b'), 'stirnwand');
+  const zwanzig = formschluss(neuerLauf({ objekte: [kiste('a', stirn - 0.6), kiste('b', stirn - 2.0)], gurte: [], flaeche }));
+  assert.equal(zwanzig.vorne.has('b'), false);
+});
+
+test('Formschluss: schmale Ladung dreht sich schon bei 5 cm heraus', () => {
+  const objekte = [kiste('a', stirn - 0.6, 0, { b: 2.4 }), kiste('b', stirn - 1.85, 0, { b: 0.3 })];
+  assert.equal(formschluss(neuerLauf({ objekte, gurte: [], flaeche })).vorne.has('b'), false);
+  objekte[1].x = stirn - 1.82; // 2 cm
+  assert.equal(formschluss(neuerLauf({ objekte, gurte: [], flaeche })).vorne.get('b'), 'stirnwand');
+});
+
+test('Formschluss: runde Ladung und Füllmittel nur bis 3 cm', () => {
+  const fass = (id, x) => ({ ...kiste(id, x, 0, { form: 'zylinder', l: 0.6, b: 0.6, h: 0.9 }) });
+  const lauf = neuerLauf({ objekte: [fass('f', stirn - 0.35)], gurte: [], flaeche });
+  assert.equal(erlaubteLuecke(lauf.einheiten[0]).laengs, 0.03);
+  assert.equal(formschluss(lauf).vorne.has('f'), false); // 5 cm zur Stirnwand
 });
 
 test('Formschluss: Sperrbalken hält in beide Richtungen', () => {

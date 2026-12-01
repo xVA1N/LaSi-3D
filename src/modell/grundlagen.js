@@ -8,7 +8,15 @@ export const RICHTUNGEN = ['vorwaerts', 'rueckwaerts', 'seitlich'];
 export const STIRNWAND_KRAFT_N = 50000; // 5000 daN, Stirnwand nach EN 12642 Code L (Obergrenze)
 /** Belastbarkeit der Stirnwand nach EN 12642 Code L: 40 % der Nutzlast, höchstens 5000 daN (in N) */
 export const stirnwandKraft = (nutzlastKg) => Math.min(STIRNWAND_KRAFT_N, nutzlastKg > 0 ? 0.4 * nutzlastKg * G : STIRNWAND_KRAFT_N);
-export const ABSTAND_FORMSCHLUSS = 0.03; // bis 3 cm Lücke gilt noch als formschlüssig
+export const ABSTAND_FORMSCHLUSS = 0.03; // Füllmittel und runde Ladung: bis 3 cm Lücke gilt noch als formschlüssig
+export const LUECKE_MAX = 0.15; // größte Lücke, die noch als Formschluss gilt (verbreitete Praxisangabe, keine Norm)
+/**
+ * Größte Lücke in Schubrichtung, in der sich ein Teil mit der Grundfläche l (in Schubrichtung) × b (quer) nicht
+ * um die Hochachse herausdrehen kann: Beim Drehen wächst seine Länge bis zur Diagonale √(l² + b²). Ist die Lücke
+ * kleiner als Diagonale − l, verkantet es; sonst dreht es sich heraus und der Formschluss geht verloren.
+ * Begrenzt auf LUECKE_MAX, mindestens 1 cm.
+ */
+export const drehLuecke = (l, b) => Math.min(LUECKE_MAX, Math.max(0.01, Math.hypot(l, b) - l));
 export const MIN_ANLAGE = 0.5; // Formschluss/Block: Anlage über mindestens die halbe Breite des schmaleren Teils
 
 // Reibbeiwerte μ (Richtwerte) je Material der Ladung und Untergrund

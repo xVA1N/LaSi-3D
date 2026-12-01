@@ -36,7 +36,7 @@ export function netzBlock(ergebnisse, netze) {
  */
 export function blockverband(ergebnisse, glieder) {
   const ergebnisVon = new Map(ergebnisse.map((e) => [e.id, e]));
-  const vor = (a, b, r) => anlageQuer(a.f, b.f) && luecke(r === 'vorwaerts' ? b.f.x0 - a.f.x1 : a.f.x0 - b.f.x1);
+  const vor = (a, b, r) => anlageQuer(a.f, b.f) && luecke(r === 'vorwaerts' ? b.f.x0 - a.f.x1 : a.f.x0 - b.f.x1, a.laengs);
   for (const r of ['vorwaerts', 'rueckwaerts']) {
     for (const e of ergebnisse) {
       const d = e.richtungen[r];
