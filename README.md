@@ -1,64 +1,195 @@
 # LaSi 3D
 
-Ladungssicherung am Lkw in 3D: Beispiele durchgehen, Zurrarten vergleichen und die Berechnungen nachvollziehen. Läuft komplett im Browser.
+Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft komplett im Browser, ohne Server, ohne Anmeldung und ohne Tracking.
 
-## Stand
+**Online:** https://xva1n.github.io/LaSi-3D/
 
-- **Fahrzeuge:** Sattelzug mit Auflieger (13,6 m), Motorwagen (7,3 m), kleiner Lkw bis 7,5 t (6,2 m), jeweils mit Stirnwand, Außenrahmen mit Zurrpunkten, Längsträgern, Achsen mit Reifen und Felgen (Zwillingsreifen an Antriebs- bzw. Hinterachse), Unterfahrschutz, Leuchten und Fahrerhaus; beim Auflieger Stützwinden und Königszapfen
-- **Zwei Ansichten:** Draufsicht zum Platzieren (Stirnwand oben, Meter am Rand, Übersicht der ganzen Fläche, ein Finger verschiebt, zwei zoomen) und 3D zum Anschauen
-- **Ladegut aus dem Katalog:** Holzkiste, Gitterbox, IBC, Fass, Papierrolle, Kunststoffkisten, Mauersteine; neues Ladegut kommt an die nächste freie Stelle
-- **EPAL-Stellplätze:** Knopf „▦ Stellplätze“ blendet die Plätze für Europaletten ein, längs (3 nebeneinander, 33 auf dem Sattel) oder quer (2 nebeneinander, 34); freien Platz antippen stellt eine EPAL hin bzw. bringt das ausgewählte Teil dorthin, „Alle füllen“ belegt alle freien Plätze, beim Ziehen rastet Ladung auf dem nächsten Platz ein. Sind alle Plätze voll, stapelt „+ EPAL“ am ersten Platz mit EPAL obenauf weiter (bis 4 m Gesamthöhe), dann am nächsten. Knöpfe im Bedienfeld: „+ Ladegut“, „+ EPAL“, „+ RHM“, „+ ZM“ (Zurrmittel)
-- **Leiste am ausgewählten Teil:** Pfeile (5 cm), „An Wand“ (bis Stirnwand oder Ladung davor), Drehen, Gurt +, Bearbeiten, Kopieren, Löschen; Status und Abstand nach vorne direkt sichtbar. Ziehen verschiebt, rastet an Stirnwand, Bordwand und Nachbarn ein
-- **Fenster zum Bearbeiten:** Masse und Maße mit Plus/Minus, „Steht auf“ Ladefläche, EPAL, RHM oder beides (legt die Unterlage automatisch darunter), unter „Mehr“ Material und Reibbeiwert
-- **Kopfschlinge (Direktzurren):** über „Gurt +“ hinten oder vorne um die Ladung; auf Wunsch wird eine Palette hochkant als Lastverteiler dazugestellt. Einstellbar: LC und Abstand der Zurrpunkte. Gerechnet je Schenkel mit LC · (cos α · cos β + 0,75 · μ · sin α); Niederzurren und Kopfschlinge werden nicht addiert, es zählt das günstigere
-- **Diagonal- und Schrägzurren (Direktzurren):** über „Gurt +“ je 4 Gurte von den Ecken der Ladung zu Zurrpunkten außen am Rahmen; diagonal schräg nach außen (hält längs und quer), schräg quer zur Seite (hält seitlich). Einstellbar: LC, Abstand des Zurrpunkts in Längsrichtung, Höhe des Zurrpunkts an der Ladung, wahlweise für alle 4 Gurte. Je Gurt LC · (cos α · cos β + 0,75 · μ · sin α), seitlich zählt die schwächere Seite; Kippen über die Momente der Gurte. Kopfschlinge und Diagonal-/Schrägzurren werden addiert
-- **Stahlrohr und Buchtlashing:** liegendes Rohr (Länge, Durchmesser einstellbar), rollt ohne Keile quer zu seiner Achse (keine Reibung, Niederzurren hält nicht); wahlweise auf Kanthölzern mit Keilen. Buchtlashing über „Gurt +“: Schlingen paarweise links und rechts (bei langer Ladung zwei Paare), je Schenkel wie Direktzurren gerechnet
-- **Einzelgurt frei spannen:** über „Gurt +“ ein Gurt von einer wählbaren Ecke der Ladung zu einem beliebigen Zurrpunkt am linken oder rechten Rahmen (alle 50 cm); Pfeile und Ziehen springen von Zurrpunkt zu Zurrpunkt
-- **Paletten hochkant:** im Fenster „Lage“ liegend oder hochkant (1,2 oder 0,8 m breit); hochkant zwischen Ladung und Stirnwand zählt sie als Füllmittel für den Formschluss
-- **Zurrgurte (Niederzurren):** frei setzen und verschieben; im Fenster Vorspannkraft S_TF (Plus/Minus oder Schieberegler), Gurttyp, LC, Abstand zur Stirnwand und Ratsche auf einer oder beiden Seiten (k = 1,5 / 2)
-- **Ladereihen:** Einheiten, die sich in Längsrichtung überdecken, bilden eine Reihe; nummeriert von der Stirnwand nach hinten, im Wechsel blau/grün auf der Fläche und den Außenrahmen markiert, mit Schild „LR1“, „LR2“ …; die Ladereihe steht auch in der Prüfung und in der Leiste
-- **Mangelhafte Zurrmittel:** Gurte, die durch andere Ladung oder Paletten laufen, auf keiner Ladung liegen oder fast senkrecht stehen, zählen nicht; sie blinken rot (auch durch die Ladung sichtbar), oben links steht „Zurrmittel mangelhaft“
-- **Lose Teile:** leere liegende Paletten sind Ladung und müssen gesichert werden; hochkant stehende Paletten gelten nur als Füllmittel vor der Stirnwand oder als Lastverteiler einer Kopfschlinge als gehalten
-- **Anzeige:** Augen-Knopf oben neben 3D/Draufsicht/Fahrt mit Schaltern für Ladereihen, Achslasten (Kästchen, Achsnummern, Königszapfen) und Schwerpunkt; bleibt im Browser gespeichert
-- **Fahrt simulieren:** Knopf „▶ Fahrt“ mit Vollbremsung (0,8 g), Kurve (0,5 g), Ausweichen (links, dann rechts) und Anfahren (0,5 g). Was laut Prüfung nicht hält, rutscht, rollt oder kippt sichtbar mit dem nicht gehaltenen Anteil der Kraft, bis es anschlägt oder herunterfällt; seine Gurte werden ausgeblendet, der Zug neigt sich. Am Ende steht, was passiert ist. Die Beladung bleibt dabei unverändert
-- **Achslasten:** Last je Achse bzw. Achsgruppe über das Hebelgesetz (Sattelzug: Königszapfen und Achsaggregat, Zapfenlast auf Vorder- und Antriebsachse), Anteil der Lenkachse (Richtwert mind. 20 %), Lastverteilungsplan als Diagramm, Schwerpunkt der Ladung auf der Fläche, überladene Achsen rot markiert; Kästchen oben links mit Last je Achse (Zugmaschine VA/HA, Königszapfen ⊙, Aufliegerachsen 1–3), darin ⓘ für den Lastverteilungsplan; Nummern an den Rädern. Leergewichte und zulässige Achslasten sind Beispielwerte
-- **Übermaß:** Gewicht gegen die Nutzlast (im Bedienfeld änderbar), Breite (max. 2,55 m), Höhe (max. 4 m), Länge samt Ladung (max. 20,75 m) und Überstand hinten (ab 1 m Kennzeichnung, max. 1,5 m, bei Fahrten bis 100 km 3 m). Ladung darf hinten bis 4 m und seitlich bis 0,5 m überstehen; Markierungen: rote Fahne und Maß am Überstand, rote Grenzflächen bzw. Grenzlinien bei zu breit oder zu hoch, Warnung wenn der Schwerpunkt neben der Fläche liegt. Grenzwerte nach § 22 StVO und § 32 StVZO, Nutzlasten sind Beispielwerte
-- **Prüfung je Ladeeinheit:** vorwärts, rückwärts, seitlich (Auslastung in %), Formschluss an der Stirnwand (auch über davorstehende Ladung) mit Last auf die Stirnwand, Kippen quer und längs; Hinweise bei Überschneidung, Überstand, Gurt ohne Ladung und S_TF über 0,5 · LC. Gesicherte Ladung hat einen grünen, ungesicherte einen roten Umriss
-- **Beispiele** je Fahrzeug; die Beladung bleibt im Browser gespeichert
+> **Lernhilfe, keine geprüfte Software für den Einsatz.** Gerechnet wird nach dem Verfahren der EN 12195-1. Reibbeiwerte, Achslasten, Leergewichte und Nutzlasten sind Richt- bzw. Beispielwerte. Maßgebend sind Norm, Zertifikate, Herstellerangaben, Fahrzeugschein und Typenschild.
 
-Gerechnet wird nach dem Verfahren der EN 12195-1:2010 (Beschleunigungsbeiwerte Straße: vorwärts 0,8, rückwärts und seitlich 0,5, Kippen seitlich 0,6; Sicherheitsbeiwert Niederzurren 1,25 vorwärts, sonst 1,1). Vereinfachungen: Ein Stapel (z. B. Palette mit Ladung) wird als eine Einheit mit dem kleinsten Reibbeiwert aller Fugen gerechnet; ein Gurt über mehrere Einheiten teilt seine Wirkung gleichmäßig; Rundes wird für Überschneidungen als Quadrat gerechnet; die Stirnwand trägt höchstens 5000 daN. Die Reibbeiwerte in `src/modell.js` sind Richtwerte. Die Seite ist eine Lernhilfe, keine geprüfte Software für den Einsatz.
+## Inhalt
 
-## Dateien
+- [Funktionen](#funktionen)
+- [Projektaufbau](#projektaufbau)
+- [Entwickeln, testen, veröffentlichen](#entwickeln-testen-veröffentlichen)
+- [Rechenweg](#rechenweg)
+- [Annahmen und offene Punkte](#annahmen-und-offene-punkte)
+- [Quellen](#quellen)
+
+## Funktionen
+
+**Startseite**
+- Simulator „Ladungssicherung 3D“
+- Übungsaufgaben (7 Aufgaben mit Prüfen, Tipp, Musterlösung, Sternen)
+- Lernkarten (24 Karten) und Tabellen zum Nachschlagen
+- Rechner: Niederzurren, Diagonalzurren, Sicherungskraft, Kippen, Belastungswinkel, Stirnwand – jeweils mit Bild, Formel und eingesetzten Werten
+
+**Simulator**
+- **Fahrzeuge:** Sattelauflieger (Plane bzw. offene Pritsche mit Bordwänden), Motorwagen, kleiner Lkw 7,5 t, Transporter 3,5 t, Semi-Tieflader, Gliederzug (Motorwagen + Deichselanhänger) und Motorwagen + Zentralachsanhänger. Bei Zügen wechselt man oben links zwischen den Ladeflächen.
+- **Ladegut:** Kisten, Gitterbox, IBC, Fässer, Papierrollen (stehend und liegend), Kunststoffkisten, Mauersteine, Kartons, Säcke, Big Bag, Schnittholz, Betonfertigteil, Maschine, Stahlrohr, Kabeltrommel
+- **Hilfsmittel:** EPAL (liegend und hochkant als Lastverteiler oder Füllmittel), RHM (unter, zwischen oder über der EPAL), Staupolster, Kantholz, Sperr- und Klemmbalken, Holzkeile, LaSi-Netz, Verbändern
+- **Zurrmittel:**
+  - Niederzurren
+  - Kopfschlinge bzw. Kopflashing mit Endlosschlaufe, auch um mehrere Einheiten
+  - Diagonal- und Schrägzurren, Einzelgurt
+  - Buchtlashing
+  - Netzgurte am LaSi-Netz
+  - Gurte, Endlos-Zurrgurt, Rundschlinge, Hebeband und Zurrketten; Kantenschutz
+- **Prüfung je Ladeeinheit:** vorwärts, rückwärts, seitlich, Kippen; Formschluss, Blockverband, Zurrpunkte, Stirnwand, Bordwände, Achslasten, Übermaß
+- **Fahrt-Simulation:** Vollbremsung, Kurve, Ausweichen, Anfahren
+- **Bedienung:**
+  - Ziehen und Pfeile, ohne dass Teile ineinander rutschen
+  - Ganze Ladereihe verschieben, Stellplätze für EPAL
+  - Rückgängig/Wiederholen, Maßkette, Draufsicht und 3D
+- **Speichern, Link teilen, Ladeprotokoll** (drucken bzw. als PDF speichern)
+
+## Projektaufbau
 
 | Datei | Inhalt |
-| --- | --- |
-| `src/modell.js` | Stapeln, Ladeeinheiten, Gurte, Prüfung der ganzen Beladung |
-| `src/berechnung.js` | Grundformeln und Beiwerte nach EN 12195-1 |
-| `src/daten.js` | Fahrzeuge, Ladegut, Hilfsmittel, Gurttypen, Beispiele |
-| `src/fahrt.js` | Fahrt-Simulation: Manöver, Bewegung je Einheit, Auswertung |
-| `src/achslast.js` | Achslasten, Schwerpunkt, Lastverteilungsplan |
-| `src/uebermass.js` | Gewicht, Breite, Höhe, Länge und Überstand gegen StVO/StVZO |
-| `src/aktionen.js` | Verschieben, „An Wand“, Unterlage wechseln, Abstände, Platz für Gurte |
-| `src/main.js` | Ansichten (three.js), Leiste, Fenster, Ziehen und Bedienfeld |
-| `test/*.test.js` | Rechentests mit von Hand nachgerechneten Beispielen |
-| `test/seite.e2e.js` | Seitentest im Browser (Playwright) |
+|---|---|
+| `index.html` | Grundgerüst: Startseite, Rechnerseite, Simulator mit Bedienfeld |
+| `src/start.js` | Startseite, Navigation (`#3d`, `#uebung`, `#rechner/…`, `#lernkarten`, `#tabellen`), Rechner-Oberfläche |
+| `src/main.js` | Simulator: Zustand, Szene und Kameras, Zeichnen, Bedienung (Leiste, Fenster, Ziehen), Fahrt, Speichern/Teilen, Übungen |
+| `src/sim/bausteine.js` | 3D-Grundbausteine: Materialien, Kästen, Bänder, Räder, Achsen, Europalette, Farben |
+| `src/sim/fahrzeugbau.js` | Fahrzeuge in 3D (Ladefläche, Bordwände, Achsen, Anhänger, Tieflader, Fahrerhaus) |
+| `src/sim/objektbau.js` | Ladegut und Hilfsmittel in 3D |
+| `src/sim/gurtbau.js` | Zurrmittel in 3D (Gurte, Kopflashing, Direkt-/Buchtlashing, Netz) |
+| `src/sim/protokoll.js` | Ladeprotokoll als HTML |
+| `src/sim/hilfen.js` | Zahlen- und Textformat |
+| `src/modell.js` | **Berechnung**: Stapeln, Ladeeinheiten, Gurtlagen, Prüfung nach EN 12195-1, Formschluss, Blockverband, Zurrpunkte |
+| `src/berechnung.js` | Grundformeln und Beiwerte (c, f_s, k) |
+| `src/rechner.js` | Formeln der Einzelrechner |
+| `src/achslast.js` | Achslasten (Hebelgesetz), Stützlast, Lastverteilungsplan |
+| `src/uebermass.js` | Gewicht, Breite, Höhe, Länge, Überstand |
+| `src/fahrt.js` | Fahrt-Simulation |
+| `src/aktionen.js` | Bearbeitungsschritte (verschieben, an die Wand, Unterlage, Stellplätze, Überschneidung) |
+| `src/methoden.js` | Vorprüfung in der Gurtwahl (welche Methode geht) |
+| `src/daten.js` | Fahrzeuge, Ladegut, Hilfsmittel, Zurrmittel, Beispiele |
+| `src/uebungen.js`, `src/lernen.js` | Übungsaufgaben, Lernkarten, Tabellen |
+| `src/teilen.js` | Beladung als Link (komprimiert) |
+| `src/style.css` | Aussehen (hell/dunkel, Handy) |
+| `test/*.test.js` | Tests der Berechnung (Node) |
+| `test/seite.e2e.js` | Browsertest der Seite (Playwright) |
+| `.github/workflows/pages.yml` | baut und veröffentlicht auf GitHub Pages |
 
-## Entwickeln
+**Koordinaten** auf der Ladefläche: `x` in Fahrtrichtung (Stirnwand bei `+L/2`), `y` nach oben, `z` quer (links negativ). Maße in m, Massen in kg, Kräfte in daN (in `modell.js` intern in N).
+
+Berechnung (`modell.js`, `achslast.js`, `uebermass.js`, `aktionen.js`) und Darstellung (`main.js`, `src/sim/`) sind getrennt. Die Berechnung läuft ohne Browser und wird mit `npm test` geprüft.
+
+## Entwickeln, testen, veröffentlichen
 
 ```bash
-npm ci            # Abhängigkeiten installieren
-npm run dev       # lokaler Server mit automatischem Neuladen
-npm test          # Rechentests
-npm run build && (npm run preview -- --port 4173 &) && npm run e2e   # Seitentest
+npm ci                  # Abhängigkeiten (three.js, Vite)
+npm run dev             # Entwicklungsserver
+npm test                # Tests der Berechnung
+npm run build           # baut nach dist/
+npm run preview -- --port 4173 &   # gebaute Seite lokal
+npm run e2e             # Browsertest (braucht Playwright mit Chromium)
 ```
 
-## Veröffentlichen
+Jede Änderung auf `main` wird über GitHub Actions gebaut und auf GitHub Pages veröffentlicht.
 
-`.github/workflows/pages.yml` testet, baut und veröffentlicht bei jeder Änderung auf `main` auf GitHub Pages. Einmalig nötig: im Repo unter *Settings → Pages → Source* „GitHub Actions“ wählen.
+## Rechenweg
 
-## Nächste Schritte
+### Beiwerte (EN 12195-1, Straße)
 
-- Zurrpunkte am Fahrzeug mit eigener Belastbarkeit, Zurrpunkte an der Ladung frei wählen
-- Formschluss nach hinten und zur Seite (Rungen, Bordwände, Füllmittel wie Luftkissen oder Leerpaletten)
-- Liegende Rollen mit Keilen, Coils, Fahrzeuge
-- Gurtschoner/Kantenschutz, Zwischenwandverschluss, Sperrbalken
+| | c | f_s (Niederzurren) |
+|---|---|---|
+| vorwärts | 0,8 | 1,25 |
+| rückwärts | 0,5 | 1,1 |
+| seitlich | 0,5 (Kippen 0,6) | 1,1 |
+
+c_z = 1. Beim Direktzurren wird μ mit f_μ = 0,75 abgemindert.
+
+### Niederzurren
+
+Erforderlich: `(c − μ · c_z) · m · g · f_s`. Je Gurt hält `k · μ · sin α · F_T`.
+- `k = 1,5` mit einer Ratsche, `k = 2` mit zwei Ratschen.
+- `F_T = min(S_TF, 0,5 · LC)`.
+- Der Winkel α ergibt sich aus der oberen konvexen Hülle des Querschnitts vom Zurrpunkt über die Ladung.
+- Der Gurt drückt die berührte Einheit und alles darunter im Stapel.
+
+### Direktzurren
+
+Je Schenkel: `LC · (cos α · cos β + f_μ · μ · sin α)`.
+- LC ist begrenzt durch die Belastbarkeit des Zurrpunkts.
+- Erforderlich ist `(c − f_μ · μ · c_z) · m · g`.
+- Seitlich zählt die schwächere Seite. Bei einseitig anliegender Bordwand zählt nur die freie Seite.
+- Kopfschlinge, Diagonal-, Schrägzurren, Buchtlashing und schräg gezurrte Netzgurte werden als Direktzurrung gerechnet.
+- Kopflashing: Die Endlosschlaufe greift am Treffpunkt an den Seiten an (bis 0,35 m bzw. ⅓ der Länge hinter der Stirnfläche). Um eine Reihe verteilt sich die Kraft nach Masse.
+
+### Kein Mischen der Verfahren
+
+EN 12195-1 enthält keine Regel für das Kombinieren von Niederzurren und Direktzurren. Je Richtung zählt deshalb **das** Verfahren, das allein reicht (bzw. das günstigere). Direktzurrungen untereinander werden addiert.
+
+### Formschluss und Blockverband
+
+- **Formschluss:** Anschläge sind die Stirnwand (nach vorne), Sperr- und Klemmbalken (beide Richtungen) und Bordwände (seitlich). Der Formschluss geht über anliegende Ladung, hochkant stehende EPAL, Staupolster und Kantholz weiter.
+  - Erlaubte Lücke: bis 3 cm.
+  - Anlage über mindestens die halbe Breite des schmaleren Teils, auf gleicher Höhe.
+- **Blockverband:** Hält eine Einheit allein nicht, zählt in Schubrichtung die Sicherung aller Einheiten, die sie anschiebt. Gerechnet wird je Verfahren getrennt.
+- **LaSi-Netz:** Es hält die Einheiten darunter in alle Richtungen als Block zusammen.
+
+### Stapel und Unterlagen
+
+- Gestapelte Ladung zählt nur verbändert als eine Einheit, sonst jede Lage für sich.
+- Die untere Lage rechnet mit der Masse darüber (Rutschen und Kippen).
+- Innerhalb einer Einheit zählt die schwächste Fuge. Verbänderte Fugen zählen nicht.
+
+### Kippen
+
+Standsicher, wenn `c · h_S ≤ b`. Dabei ist b der Abstand vom Schwerpunkt zur Kippkante, und es gilt c = 0,6 seitlich, 0,8 vorwärts, 0,5 rückwärts. Formschluss bzw. Kopfschlinge halten längs, Gurte über ihre Momente.
+
+### Aufbau und Zurrpunkte
+
+- **Stirnwand** (EN 12642 Code L): 40 % der Nutzlast, höchstens 5000 daN.
+- **Bordwände:** je Seite 30 % der Nutzlast.
+- **Sperrbalken / Klemmbalken:** LC laut Etikett (voreingestellt 800 / 400 daN).
+- **Zurrpunkte** (EN 12640): über 12 t 2000 daN, 7,5–12 t 1000 daN, 3,5–7,5 t 800 daN, einstellbar.
+- **Mehrere Gurte an einem Punkt** teilen sich seine Belastbarkeit.
+- **Belegung:** Höchstens 3 Gurte je Meter und Seite (Mehrpunktsysteme nach EN 12640).
+- **Anschlagpunkt/Schäkel:** LC = 2 × WLL, Belastungswinkel bis 45° 70 %, bis 90° 50 %.
+- **Fahrzeuge mit Bordwänden:** Die Zurrpunkte liegen innen am Boden.
+
+### Achslasten
+
+- **Hebelgesetz:** Einzelfahrzeug auf Vorder- und Hinterachse. Beim Sattel verteilt sich die Last über Königszapfen und Achsaggregat; die Zapfenlast geht auf Vorder- und Antriebsachse.
+- **Lenkachse:** Richtwert mindestens 20 % der Gesamtmasse (nicht für Anhänger).
+- **Zentralachsanhänger:** Die Stützlast (max. 1000 kg, nicht negativ) wird auf den Motorwagen übertragen. Das Zuggesamtgewicht ist auf 40 t begrenzt.
+
+### Übermaß
+
+Grenzen nach § 22 StVO und § 32 StVZO:
+- Breite 2,55 m, Höhe 4 m.
+- Überstand hinten 1,5 m, bei Fahrten bis 100 km 3 m; ab 1 m Kennzeichnung.
+- Länge mit Ladung 20,75 m.
+
+## Annahmen und offene Punkte
+
+Diese Werte sind **eigene Annahmen oder nicht an der Norm geprüft** und sollten von einer Fachkraft für Ladungssicherung bestätigt werden:
+
+- **Reibbeiwerte** (`REIBWERTE` in `modell.js`):
+  - Holz 0,45, Kunststoff 0,2: nach EN 12195-1 Anhang B aus dem Gedächtnis.
+  - Stahl 0,3, Papier/Karton 0,3, Stein 0,4: nicht geprüft.
+  - RHM 0,6: üblicher Wert, maßgebend ist das Zertifikat.
+  - Ladung auf Ladung 0,3: Annahme.
+- **Formschluss und Anlage:** Mindestanlage 50 % und Lücke bis 3 cm.
+- **Staupolster** ohne Kraftgrenze.
+- **Blockverband und LaSi-Netz** als vereinfachtes Modell.
+- **Kopflashing:** Treffpunkt 0,35 m hinter der Stirnfläche, Schlaufe bei ¾ der Höhe.
+- **Belastungswinkel:** Achse des Anschlagpunkts senkrecht.
+- **Zurrketten:** 10 mm 6300 daN und 13 mm 10000 daN aus Katalogen.
+- **Fahrzeugdaten:** Achsabstände, Leergewichte, Nutzlasten, Stützlast 1000 kg, Zurrpunkte Transporter 400 daN und Tieflader 5000 daN sind Beispielwerte.
+- **EN 12642:** Rückwand- und Code-XL-Werte für Planenaufbauten.
+- **Fahrt-Simulation:** Sie zeigt nur qualitativ, was nicht hält. Sie ist keine Fahrdynamik.
+
+## Quellen
+
+- EN 12195-1 (Berechnung von Sicherungskräften), EN 12195-2/-3 (Zurrgurte, Zurrketten), EN 12640 (Zurrpunkte), EN 12642 (Aufbauten). Die Normtexte liegen dem Projekt nicht vor.
+- [TIS-GDV Ladungssicherungshandbuch 4.1.3](https://www.tis-gdv.de/tis/pub/lshb/04lshb_040103-htm/): f_μ = 0,75; keine Kombinationsregel Niederzurren/Direktzurren
+- [TÜV NORD, Zurrpunktprüfung](https://www.tuev-nord.de/en/company/traffic/manufacturers/whole-vehicles/type-approvals-special-vehicles-commercial-vehicles-motorbikes/safety-of-loads/lashing-point-test): 800/1000/2000 daN
+- [KomNet](https://www.komnet.nrw.de/_sitetools/dialog/15757) und [EUMOS-Präsentation](https://intern.eumos.eu/wp-content/uploads/2017/09/7-Martin-Keller_Pr%C3%A4sentation-1.pdf): EN 12642 Code L/XL
+- [THIELE Fibel Zurrmittel](https://www.thiele.de/fileadmin/user_upload/produkte/infoDownloads/THIELE_Fibel_6.0_Zurrmittel.pdf): LC = 2 × WLL
+- [Kloska, Schäkel](https://www.kloska.com/wp-content/uploads/2020/07/Schaekel-und-Schwerlastzubehoer-2.pdf): Belastungswinkel
+- [BG BAU, Baustein A 070](https://www.bgbau.de/fileadmin/Medien-Objekte/Medien/Bausteine/a_070/a_070.pdf): Vorspannkraft nicht über der Zugkraft des Zurrpunkts
+- [logistivo](https://logistivo.com/de/ladungssicherung-berechnen-online-sicherungskraft): f_s-Werte
+- StVO § 22, StVZO §§ 32, 34

@@ -4,6 +4,12 @@ import { pruefe, stapeln, fussabdruck, fugenReibung, rechenkraftDaN, kopfLage, k
 import { FAHRZEUGE, LADEGUT, HILFSMITTEL, GURTTYPEN, MATERIALIEN, beispiel, ladeflaeche, istLueckenfueller, istBalken, LUECKENFUELLER, BALKEN, ZURRMITTEL_DIREKT } from './daten.js';
 import { methoden } from './methoden.js';
 import { verpacke, entpacke } from './teilen.js';
+import { zahl, laenge, esc, RNAME, ZURRART, SEITE } from './sim/hilfen.js';
+import { mat, linie, kasten, leere, rad, achse, FARBEN, css, europalette, mangelMat, unsichtbar, band } from './sim/bausteine.js';
+import { stirnwandHoehe, baueAufbau, baueFremdeLadung } from './sim/fahrzeugbau.js';
+import { setzeKontext, baueGurt, baueKopflashing, baueKopf, baueDirekt, baueBucht, baueNetzgurt, baueNetz } from './sim/gurtbau.js';
+import { setzeObjektKontext, baueObjekt as baueObjektTeil } from './sim/objektbau.js';
+import { protokollHtml } from './sim/protokoll.js';
 import { UEBUNGEN, sterne, zaehleGurte } from './uebungen.js';
 import { bewegGruppe, vereinigung, anWand, abstandSeiten, zentriere, ohneRhm, bandPalette, stufeSetzen, ueberschneidung, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, stellplaetze, platzFrei, stapelPlatz, UEBERSTAND_MAX } from './aktionen.js';
 import { pruefeUebermass, GRENZEN } from './uebermass.js';
@@ -174,27 +180,6 @@ boden.rotation.x = -Math.PI / 2;
 boden.receiveShadow = true;
 szene.add(boden);
 
-const materialien = new Map();
-function mat(color, extra = {}) {
-  const key = color + JSON.stringify(extra);
-  if (!materialien.has(key)) materialien.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra }));
-  return materialien.get(key);
-}
-const linienMat = new Map();
-const linie = (color) => {
-  if (!linienMat.has(color)) linienMat.set(color, new THREE.LineBasicMaterial({ color }));
-  return linienMat.get(color);
-};
-function kasten(l, h, b, material, x, y, z) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(l, h, b), material);
-  m.position.set(x, y, z);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-function leere(gruppe) {
-  gruppe.traverse((o) => o.geometry?.dispose());
-  gruppe.clear();
-}
 
 // Fahrzeug
 // Welt: Fahrzeug und Ladung zusammen, damit sich der Zug bei der Fahrt neigen kann
@@ -202,35 +187,7 @@ const welt = new THREE.Group();
 szene.add(welt);
 const lkw = new THREE.Group();
 welt.add(lkw);
-// Rad mit Reifen, Felge und Nabe; aussen = +1/−1 (Felge zur Außenseite)
-function rad(gruppe, x, y, z, r, breite, aussen) {
-  const reifen = new THREE.Mesh(new THREE.CylinderGeometry(r, r, breite, 32).rotateX(Math.PI / 2), mat(0x1b1b1b, { roughness: 0.9 }));
-  reifen.position.set(x, y, z);
-  reifen.castShadow = true;
-  gruppe.add(reifen);
-  const flanke = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.97, r * 0.97, 0.01, 32).rotateX(Math.PI / 2), mat(0x2a2a2a, { roughness: 0.95 }));
-  flanke.position.set(x, y, z + aussen * (breite / 2 + 0.001));
-  gruppe.add(flanke);
-  const felge = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, 0.02, 24).rotateX(Math.PI / 2), mat(0xb9c0c6, { metalness: 0.7, roughness: 0.35 }));
-  felge.position.set(x, y, z + aussen * (breite / 2 + 0.005));
-  gruppe.add(felge);
-  const nabe = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.2, r * 0.2, 0.06, 16).rotateX(Math.PI / 2), mat(0x7d858c, { metalness: 0.7, roughness: 0.4 }));
-  nabe.position.set(x, y, z + aussen * (breite / 2 + 0.03));
-  gruppe.add(nabe);
-}
-// Achse: Achsrohr und je Seite ein Rad oder Zwillingsräder
-function achse(gruppe, x, r, B, zwilling) {
-  const rohr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, B - 0.5, 12).rotateX(Math.PI / 2), mat(0x2b2f33, { metalness: 0.5 }));
-  rohr.position.set(x, r, 0);
-  gruppe.add(rohr);
-  for (const s of [-1, 1]) {
-    if (zwilling) { rad(gruppe, x, r, s * (B / 2 - 0.14), r, 0.27, s); rad(gruppe, x, r, s * (B / 2 - 0.43), r, 0.27, s); }
-    else rad(gruppe, x, r, s * (B / 2 - 0.21), r, 0.38, s);
-  }
-}
 
-// Höhe der Stirnwand (auch für die Fahrt-Simulation)
-const stirnwandHoehe = (f) => (f.tief ? 0.8 : f.haus ? (f.id === 'transporter' ? 1.0 : 1.3) : 1.6);
 
 function baueFahrzeug(kameraNeu = true) {
   leere(lkw);
@@ -256,168 +213,7 @@ function baueFahrzeug(kameraNeu = true) {
   rahmeOben();
 }
 
-// Ladung auf der anderen Ladefläche eines Zugs: nur zum Ansehen, einfache Körper
-function baueFremdeLadung(f, gruppe, objekte) {
-  const lage = stapeln(objekte);
-  for (const o of objekte) {
-    const y = f.hoehe + (lage.get(o.id)?.y ?? 0);
-    const breitL = o.drehung === 90 ? o.b : o.l, breitB = o.drehung === 90 ? o.l : o.b;
-    const m = o.form === 'zylinder'
-      ? new THREE.Mesh(new THREE.CylinderGeometry(o.l / 2, o.l / 2, o.h, 20), mat(FARBEN[o.art] ?? 0x999999))
-      : new THREE.Mesh(new THREE.BoxGeometry(breitL, o.h, breitB), mat(FARBEN[o.art] ?? 0x999999));
-    m.position.set(o.x, y + o.h / 2, o.z);
-    m.castShadow = true;
-    gruppe.add(m);
-  }
-}
 
-// Aufbau eines Fahrzeugteils in die Gruppe zeichnen (Koordinaten der eigenen Ladefläche)
-function baueAufbau(f, ziel) {
-  const { laenge: L, breite: B, hoehe: H } = f;
-  const al = f.achslast;
-  const add = (m) => ziel.add(m);
-  const rahmen = mat(0x2b2f33, { metalness: 0.4, roughness: 0.6 });
-  const grau = mat(0x9aa3aa, { metalness: 0.5, roughness: 0.5 });
-  const lack = mat(0x30577a, { metalness: 0.3 });
-  const alu = mat(0xc9cfd4, { metalness: 0.5, roughness: 0.35 });
-  const sattel = al.art === 'sattel', anh = f.anhaenger;
-  // Tieflader: Schwanenhals vorne (hoch) und Hinterwagen hinter dem Tiefbett
-  const hG = 1.45, hR = 1.05, xG = sattel ? al.zapfen.x + 0.6 : 0, hinten = f.tief ? -L / 2 - 3.4 : -L / 2;
-  // Ladefläche: Holzboden, Außenrahmen mit Zurrpunkten
-  add(kasten(L, 0.06, B, mat(0x6b4f35), 0, H - 0.03, 0));
-  for (const s of [-1, 1]) {
-    add(kasten(L, 0.18, 0.06, lack, 0, H - 0.09, s * (B / 2 + 0.03)));
-    // Zurrpunkte: außen am Rahmen, bei Bordwänden als Zurrmulden innen im Boden
-    for (let x = -L / 2 + 0.25; x < L / 2; x += 0.5) add(f.bord ? kasten(0.08, 0.012, 0.05, mat(0x15191c), x, H + 0.004, s * ankerZ(f)) : kasten(0.05, 0.05, 0.03, mat(0x15191c), x, H - 0.09, s * (B / 2 + 0.065)));
-  }
-  if (f.tief) {
-    // Stufe zum Schwanenhals als Stirnseite, Deck über der Zugmaschine; Stufe hinten zum Hinterwagen
-    add(kasten(0.12, hG - H, B, lack, L / 2 + 0.06, (hG + H) / 2, 0));
-    add(kasten(xG - L / 2, 0.22, B, lack, (xG + L / 2) / 2, hG - 0.11, 0));
-    add(kasten(xG - L / 2, 0.04, B, mat(0x6b4f35), (xG + L / 2) / 2, hG + 0.02, 0));
-    add(kasten(0.12, hR - H, B, lack, -L / 2 - 0.06, (hR + H) / 2, 0));
-    add(kasten(-L / 2 - hinten, 0.22, B, lack, (hinten - L / 2) / 2, hR - 0.11, 0));
-    add(kasten(-L / 2 - hinten, 0.04, B, mat(0x6b4f35), (hinten - L / 2) / 2, hR + 0.02, 0));
-    for (const s of [-1, 1]) add(kasten(L, 0.3, 0.14, rahmen, 0, H - 0.25, s * 0.55));
-  } else {
-    add(kasten(0.08, stirnwandHoehe(f), B, mat(0x56616b, { metalness: 0.4 }), L / 2 + 0.04, H + stirnwandHoehe(f) / 2, 0)); // Stirnwand
-  }
-  // Bordwände: Alu, seitlich und hinten, mit Scharnierpfosten
-  if (f.bord) {
-    for (const s of [-1, 1]) {
-      add(kasten(L, f.bord, 0.04, alu, 0, H + f.bord / 2, s * (B / 2 + 0.02)));
-      for (let x = -L / 2; x <= L / 2 + 1e-6; x += L / Math.max(1, Math.round(L / 2.45))) add(kasten(0.06, f.bord + 0.02, 0.06, grau, x, H + f.bord / 2, s * (B / 2 + 0.03)));
-    }
-    add(kasten(0.04, f.bord, B, alu, -L / 2 - 0.02, H + f.bord / 2, 0));
-  }
-  const rHinten = f.rad?.hinten ?? (f.id === 'klein' ? 0.4 : sattel ? 0.53 : 0.5);
-  // Längsträger: beim Auflieger vorne als flacher Schwanenhals über der Zugmaschine
-  if (!f.tief) {
-    const hals = sattel ? 3.0 : 0;
-    for (const s of [-1, 1]) {
-      const traegerH = f.traegerH ?? (f.id === 'klein' ? 0.2 : 0.38);
-      add(kasten(L - hals, traegerH, 0.12, rahmen, -hals / 2, H - 0.06 - traegerH / 2, s * 0.5));
-      if (hals) add(kasten(hals, 0.16, 0.12, rahmen, L / 2 - hals / 2, H - 0.14, s * 0.5));
-    }
-  }
-  // Achsen des Aufbaus, Kotflügel und Luftfederbälge
-  const hintere = sattel || al.art === 'zentral' ? al.aggregat.raeder : anh === 'deichsel' ? [...al.vorn.raeder, ...al.hinten.raeder] : al.hinten.raeder;
-  const bodenAchse = f.tief ? hR : H;
-  for (const x of hintere) {
-    achse(ziel, x, rHinten, B, !sattel && !anh);
-    for (const s of [-1, 1]) add(kasten(0.22, 0.2, 0.22, mat(0x1d1f21), x, bodenAchse - 0.55, s * 0.5));
-  }
-  const gruppen = anh === 'deichsel' ? hintere.map((x) => [x]) : [hintere];
-  for (const gr of gruppen) {
-    const x0 = Math.min(...gr) - rHinten - 0.12, x1 = Math.max(...gr) + rHinten + 0.12;
-    for (const s of [-1, 1]) add(kasten(x1 - x0, 0.04, 0.5, mat(0x1d1f21), (x0 + x1) / 2, 2 * rHinten + 0.1, s * (B / 2 - 0.25)));
-  }
-  // seitlicher Unterfahrschutz zwischen Stützwinden bzw. Fahrerhaus und Achsen
-  const xAchsenVorn = Math.max(...hintere) + rHinten + 0.22;
-  const schutzVorn = sattel && !f.tief ? L / 2 - 3.2 : anh === 'zentral' ? L / 2 - 0.2 : !anh && !f.tief ? L / 2 - 0.3 : -Infinity;
-  if (schutzVorn > xAchsenVorn) {
-    for (const s of [-1, 1]) {
-      for (const y of [0.45, 0.8]) add(kasten(schutzVorn - xAchsenVorn, 0.1, 0.03, grau, (schutzVorn + xAchsenVorn) / 2, y, s * (B / 2 - 0.04)));
-      for (let x = xAchsenVorn + 0.3; x < schutzVorn; x += 1.6) add(kasten(0.05, H - 0.4, 0.04, grau, x, (H - 0.1) / 2 + 0.2, s * (B / 2 - 0.08)));
-    }
-  }
-  // Heck: Unterfahrschutz, Leuchten
-  const hHeck = f.tief ? hR : H;
-  add(kasten(0.12, 0.12, B - 0.25, grau, hinten + 0.2, 0.5, 0));
-  for (const s of [-1, 1]) {
-    add(kasten(0.06, Math.max(0.1, hHeck - 0.6), 0.08, grau, hinten + 0.2, (hHeck - 0.6) / 2 + 0.5, s * 0.7));
-    add(kasten(0.05, 0.13, 0.36, mat(0xd32f2f, { emissive: 0x400000 }), hinten - 0.01, hHeck - 0.3, s * (B / 2 - 0.3)));
-    add(kasten(0.06, 0.06, 0.04, mat(0xffa000, { emissive: 0x402000 }), 0, H - 0.2, s * (B / 2 + 0.02))); // Seitenmarkierung
-  }
-  if (sattel) {
-    // Stützwinden mit Fußplatten, Königszapfen
-    const xW = f.tief ? L / 2 + 0.6 : L / 2 - 2.6, hW = f.tief ? hG : H;
-    for (const s of [-1, 1]) {
-      add(kasten(0.12, hW - 0.5, 0.12, grau, xW, (hW - 0.5) / 2 + 0.1, s * 0.62));
-      add(kasten(0.3, 0.05, 0.3, rahmen, xW, 0.08, s * 0.62));
-    }
-    add(kasten(0.1, 0.1, 1.24, grau, xW, hW - 0.55, 0));
-    const zapfen = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 12), grau);
-    zapfen.position.set(al.zapfen.x, hW - 0.28, 0);
-    add(zapfen);
-  }
-  // Anhänger: Deichsel nach vorne bis zur Kupplung am Motorwagen
-  if (anh) {
-    const lang = f.zug?.abstand ?? 1.2, yD = 0.75;
-    if (anh === 'deichsel') {
-      // Zuggabel vom Drehschemel (Vorderachse) bis zur Zugöse
-      const xV = al.vorn.x, ende = L / 2 + lang;
-      for (const s of [-1, 1]) add(band(new THREE.Vector3(xV, yD, s * 0.45), new THREE.Vector3(ende - 0.3, yD, 0), rahmen, 0.08, 0.08));
-      add(kasten(0.3, 0.08, 0.08, rahmen, ende - 0.15, yD, 0));
-      const dreh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 24), rahmen);
-      dreh.position.set(xV, H - 0.25, 0);
-      add(dreh);
-    } else {
-      // starre Deichsel (A-Form) vom Rahmen bis zur Zugöse
-      const ende = L / 2 + lang;
-      for (const s of [-1, 1]) add(band(new THREE.Vector3(L / 2 - 0.6, H - 0.2, s * 0.5), new THREE.Vector3(ende - 0.2, yD, 0), rahmen, 0.1, 0.1));
-    }
-    const oese = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 16), grau);
-    oese.position.set(L / 2 + lang, yD, 0);
-    oese.rotation.x = Math.PI / 2;
-    add(oese);
-    return;
-  }
-  // Zugmaschine bzw. Fahrgestell vorn
-  const vorn = al.vorn.x;
-  const rVorn = f.rad?.vorn ?? (f.id === 'klein' ? 0.4 : 0.52);
-  const hausL = f.kabine?.l ?? (f.id === 'klein' ? 2.0 : 2.3), hausH = f.kabine?.h ?? (f.id === 'klein' ? 2.3 : 2.8);
-  const hausHinten = f.hausHinten ?? (sattel ? L / 2 + 0.45 : L / 2 + 0.15), hausVorn = hausHinten + hausL;
-  const boden = sattel ? 1.05 : rVorn * 2 - 0.05;
-  const rahmenHinten = sattel ? al.antrieb.x - 1.5 : L / 2 - 0.5;
-  for (const s of [-1, 1]) add(kasten(hausVorn - rahmenHinten, 0.26, 0.1, rahmen, (hausVorn + rahmenHinten) / 2, rVorn + 0.25, s * 0.45));
-  achse(ziel, vorn, rVorn, B, false);
-  if (sattel) {
-    achse(ziel, al.antrieb.x, 0.52, B, true);
-    add(kasten(0.95, 0.08, 0.95, rahmen, al.zapfen.x, (f.tief ? hG : H) - 0.27, 0)); // Sattelkupplung
-    for (const s of [-1, 1]) add(kasten(1.3, 0.04, 0.55, mat(0x1d1f21), al.antrieb.x, 1.16, s * (B / 2 - 0.27)));
-  }
-  const weiss = mat(0xe6e9ec, { metalness: 0.15, roughness: 0.45 });
-  add(kasten(hausL, hausH, B, weiss, (hausVorn + hausHinten) / 2, boden + hausH / 2, 0)); // Fahrerhaus
-  add(kasten(0.04, hausH * 0.33, B - 0.25, mat(0x1c2a36, { roughness: 0.15, metalness: 0.3 }), hausVorn + 0.01, boden + hausH * 0.7, 0)); // Frontscheibe
-  for (const s of [-1, 1]) add(kasten(hausL * 0.4, hausH * 0.28, 0.04, mat(0x1c2a36, { roughness: 0.15 }), hausVorn - hausL * 0.25, boden + hausH * 0.7, s * (B / 2 + 0.01))); // Seitenfenster
-  add(kasten(0.05, hausH * 0.22, B - 0.6, mat(0x3a4047), hausVorn + 0.02, boden + hausH * 0.32, 0)); // Kühlergrill
-  add(kasten(0.18, 0.42, B + 0.02, rahmen, hausVorn + 0.06, boden - 0.05, 0)); // Stoßfänger
-  for (const s of [-1, 1]) {
-    add(kasten(0.04, 0.14, 0.32, mat(0xfff6d5, { emissive: 0x504a30 }), hausVorn + 0.16, boden + 0.02, s * (B / 2 - 0.32))); // Scheinwerfer
-    add(kasten(0.06, 0.06, 0.28, rahmen, hausVorn - 0.15, boden + hausH * 0.78, s * (B / 2 + 0.14))); // Spiegelarm
-    add(kasten(0.08, 0.38, 0.06, rahmen, hausVorn - 0.15, boden + hausH * 0.7, s * (B / 2 + 0.28))); // Spiegel
-    add(kasten(0.5, 0.16, 0.08, rahmen, hausVorn - 0.55, boden - 0.25, s * (B / 2 - 0.02))); // Trittstufe
-  }
-  add(kasten(0.25, 0.1, B - 0.1, weiss, hausVorn - 0.1, boden + hausH + 0.05, 0)); // Sonnenblende
-  if (sattel) {
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.1, 20).rotateZ(Math.PI / 2), mat(0xc9ced3, { metalness: 0.8, roughness: 0.3 }));
-    tank.position.set(hausHinten - 0.2, 0.75, -(B / 2 - 0.35));
-    add(tank);
-  }
-  // Motorwagen eines Zugs: Anhängekupplung am Heck
-  if (f.zug) add(kasten(0.3, 0.15, 0.3, rahmen, -L / 2 - 0.15, 0.75, 0));
-}
 
 // Draufsicht so einrichten, dass die Breite gut lesbar ist und die Stirnwand oben steht
 function rahmeOben(mitteX) {
@@ -447,291 +243,11 @@ welt.add(ladungGruppe);
 const objektGruppen = new Map(); // Objekt-ID → gezeichnete Gruppe (für die Fahrt-Simulation)
 let anklickbar = [];
 
-const FARBEN = { rohr: 0x6f7c86, holzkiste: 0xc89b5f, gitterbox: 0x9aa3ab, ibc: 0xf2f2ee, fass: 0x1f5fa8, papierrolle: 0xd9c39a, kunststoffkisten: 0x2f7fd0, mauersteine: 0xd98a5a, europalette: 0xd2b48c, rhm: 0x23272a, staupolster: 0xe9e4d6, sperrbalken: 0x9aa6b0, klemmbalken: 0xc9b14a, kantholz: 0xb08452, kartons: 0xc9a46b, saecke: 0xe3dcc6, bigbag: 0xf1f1ec, schnittholz: 0xdcb478, betonplatte: 0xa7a9a6, maschine: 0x3b7d4a, kabeltrommel: 0xb5864f, papierrolle_liegend: 0xe6dcc3, holzkeile: 0x7a5a36, lasinetz: 0x2e7d32 };
-const css = (farbe) => `#${farbe.toString(16).padStart(6, '0')}`;
 
-// Europalette liegend (dx × dz, 144 mm hoch): 5 Deckbretter und 3 Bodenbretter längs der 1,2-m-Seite,
-// 3 Querbretter, 9 Klötze
-function europalette(dx, dz) {
-  const holz = mat(FARBEN.europalette), klotz = mat(0xb8956a);
-  const lang = Math.max(dx, dz), kurz = Math.min(dx, dz), T = 0.022, H = 0.144;
-  const p = new THREE.Group();
-  const reihen = [-kurz / 2 + 0.0725, 0, kurz / 2 - 0.0725];
-  const spalten = [-lang / 2 + 0.0725, 0, lang / 2 - 0.0725];
-  for (const [z, w] of [[reihen[0], 0.145], [-kurz * 0.205, 0.1], [0, 0.145], [kurz * 0.205, 0.1], [reihen[2], 0.145]]) p.add(kasten(lang, T, w, holz, 0, H - T / 2, z));
-  for (const x of spalten) p.add(kasten(0.145, T, kurz, holz, x, H - 1.5 * T, 0));
-  for (const x of spalten) for (const z of reihen) p.add(kasten(0.145, H - 3 * T, z === 0 ? 0.145 : 0.1, klotz, x, T + (H - 3 * T) / 2, z));
-  for (const z of reihen) p.add(kasten(lang, T, z === 0 ? 0.145 : 0.1, holz, 0, T / 2, z));
-  if (dz <= dx) return p;
-  // Längsseite in z: in eigener Gruppe drehen, damit spätere Drehungen sich nicht überlagern
-  p.rotation.y = Math.PI / 2;
-  const huelle = new THREE.Group();
-  huelle.add(p);
-  return huelle;
-}
 
-function baueObjekt(o, y, status, gewaehlt, deckNachMinus = false) {
-  const g = new THREE.Group();
-  g.position.set(o.x, fahrzeug().hoehe + y, o.z);
-  g.rotation.y = o.drehung === 90 ? Math.PI / 2 : 0;
-  const { l, b, h } = o;
-  if (o.art === 'europalette' && o.hochkant) {
-    // liegend gebaute Palette um die Längsachse aufgestellt: Dicke in x, Breite in z, Höhe in y
-    const p = europalette(h, b);
-    // Deckseite zur Ladung, Klötze nach außen
-    p.rotation.z = deckNachMinus ? Math.PI / 2 : -Math.PI / 2;
-    p.position.set(deckNachMinus ? l / 2 : -l / 2, h / 2, 0);
-    g.add(p);
-  } else if (o.art === 'europalette') {
-    g.add(europalette(l, b));
-  } else if (o.typ === 'rhm') {
-    g.add(kasten(l, h, b, mat(FARBEN.rhm), 0, h / 2, 0));
-  } else if (o.art === 'kantholz') {
-    g.add(kasten(l, h, b, mat(FARBEN.kantholz, { roughness: 0.8 }), 0, h / 2, 0));
-  } else if (istLueckenfueller(o)) {
-    // aufgeblasener Luftsack: weiches Kissen mit Steppnähten und Ventil
-    const kissen = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), mat(FARBEN.staupolster, { roughness: 0.9 }));
-    kissen.scale.set(l, h, b);
-    kissen.position.y = h / 2;
-    kissen.castShadow = kissen.receiveShadow = true;
-    g.add(kissen);
-    g.add(kasten(l * 0.9, h * 0.96, b * 0.96, mat(FARBEN.staupolster, { roughness: 0.9 }), 0, h / 2, 0));
-    for (const z of [-b / 4, 0, b / 4]) g.add(kasten(l * 0.92, h * 0.9, 0.01, mat(0xc9c2ae), 0, h / 2, z));
-    g.add(kasten(l * 0.6, 0.06, 0.06, mat(0xd23c2c), l * 0.2, h * 0.75, b * 0.3));
-  } else if (istBalken(o)) {
-    // Sperrbalken quer in den Seitenschienen, etwa auf halber Ladehöhe
-    const y = o.art === 'klemmbalken' ? 1.2 : 0.9, metall = mat(FARBEN[o.art] ?? FARBEN.sperrbalken, { metalness: 0.6, roughness: 0.35 });
-    g.add(kasten(0.06, 0.08, b - 0.04, metall, 0, y, 0));
-    for (const s of [-1, 1]) g.add(kasten(0.1, 0.16, 0.03, mat(0x3a4148, { metalness: 0.5 }), 0, y, s * (b / 2 - 0.015)));
-    g.add(kasten(0.06, 0.012, b - 0.04, mat(0x0, { transparent: true, opacity: 0.12, depthWrite: false }), 0, 0.006, 0)); // Schatten-/Greiffläche
-  } else if (o.art === 'papierrolle_liegend' || o.art === 'kabeltrommel') {
-    const r = b / 2, yc = h - r, achse = (geo) => geo.rotateZ(Math.PI / 2);
-    if (o.art === 'papierrolle_liegend') {
-      // liegende Papierrolle: geschlossener Wickel mit Hülse
-      const rolle = new THREE.Mesh(achse(new THREE.CylinderGeometry(r, r, l, 40)), mat(FARBEN.papierrolle_liegend, { roughness: 0.85 }));
-      rolle.position.y = yc;
-      rolle.castShadow = rolle.receiveShadow = true;
-      g.add(rolle);
-      for (const s of [-1, 1]) {
-        const huelse = new THREE.Mesh(new THREE.CircleGeometry(r * 0.12, 24).rotateY(s * Math.PI / 2), mat(0x6b5a44, { side: THREE.DoubleSide }));
-        huelse.position.set(s * (l / 2 + 0.002), yc, 0);
-        g.add(huelse);
-      }
-    }
-    // Kabeltrommel liegend: zwei Holzscheiben, dazwischen das aufgewickelte Kabel; rollt wie ein Rohr
-    for (const s of o.art === 'kabeltrommel' ? [-1, 1] : []) {
-      const scheibe = new THREE.Mesh(achse(new THREE.CylinderGeometry(r, r, 0.06, 40)), mat(FARBEN.kabeltrommel, { roughness: 0.8 }));
-      scheibe.position.set(s * (l / 2 - 0.03), yc, 0);
-      scheibe.castShadow = true;
-      g.add(scheibe);
-    }
-    if (o.art === 'kabeltrommel') {
-      const kabel = new THREE.Mesh(achse(new THREE.CylinderGeometry(r * 0.78, r * 0.78, l - 0.12, 32)), mat(0x24282c, { roughness: 0.6 }));
-      kabel.position.y = yc;
-      g.add(kabel);
-    }
-    if (o.keile) {
-      const keil = mat(0x7a5a36);
-      for (const x of [-l / 2 + 0.03, l / 2 - 0.03]) for (const s of [-1, 1]) {
-        const k = kasten(0.12, 0.14, 0.2, keil, x, 0.07, s * (r * 0.75));
-        k.rotation.x = s * Math.PI / 5;
-        g.add(k);
-      }
-    }
-  } else if (o.form === 'rohr') {
-    // liegendes Rohr, Achse in Längsrichtung des Objekts; auf Wunsch auf Kanthölzern mit Keilen
-    const r = b / 2, yc = h - r;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 32, 1, true).rotateZ(Math.PI / 2), mat(FARBEN.rohr, { metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
-    m.position.y = yc;
-    m.castShadow = true; // kein eigener Schatten auf der offenen Röhre (sonst Streifen)
-    g.add(m);
-    for (const s of [-1, 1]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, 32).rotateY(s * Math.PI / 2), mat(0x8a96a0, { metalness: 0.6, side: THREE.DoubleSide }));
-      ring.position.set(s * l / 2, yc, 0);
-      g.add(ring);
-    }
-    if (o.keile) {
-      const holz = mat(0xa8865a), keil = mat(0x7a5a36);
-      for (const x of [-l / 2 + Math.min(0.6, l / 4), l / 2 - Math.min(0.6, l / 4)]) {
-        g.add(kasten(0.12, 0.1, b + 0.3, holz, x, 0.05, 0));
-        for (const s of [-1, 1]) {
-          const k = kasten(0.12, 0.1, 0.12, keil, x, 0.14, s * (r * 0.62));
-          k.rotation.x = s * Math.PI / 4;
-          g.add(k);
-        }
-      }
-    }
-  } else if (o.form === 'zylinder') {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(l / 2, l / 2, h, 32), mat(FARBEN[o.art] ?? 0x888888, { metalness: o.material === 'stahl' ? 0.3 : 0 }));
-    m.position.y = h / 2;
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  } else if (o.art === 'ibc') {
-    g.add(kasten(l, 0.13, b, mat(0x3a3f44), 0, 0.065, 0));
-    g.add(kasten(l * 0.94, h - 0.16, b * 0.94, mat(0xf2f2ee, { transparent: true, opacity: 0.88 }), 0, 0.13 + (h - 0.16) / 2, 0));
-    const gitter = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(l, h - 0.13, b, 4, 3, 4)), linie(0x8d969e));
-    gitter.position.y = 0.13 + (h - 0.13) / 2;
-    g.add(gitter);
-  } else if (o.art === 'maschine') {
-    // Maschine auf zwei Holzkufen
-    for (const z of [-b / 2 + 0.08, b / 2 - 0.08]) g.add(kasten(l, 0.12, 0.14, mat(0x9a7448), 0, 0.06, z));
-    g.add(kasten(l * 0.92, h - 0.12, b * 0.9, mat(FARBEN.maschine, { metalness: 0.3, roughness: 0.5 }), 0, 0.12 + (h - 0.12) / 2, 0));
-    g.add(kasten(l * 0.3, 0.25, 0.02, mat(0xe8e8e8), l * 0.15, h * 0.7, b * 0.45 + 0.011));
-  } else if (o.art === 'bigbag') {
-    const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.48, 1, 4, 1).rotateY(Math.PI / 4), mat(FARBEN.bigbag, { roughness: 0.95 }));
-    sack.scale.set(l * Math.SQRT1_2 * 2, h * 0.92, b * Math.SQRT1_2 * 2);
-    sack.position.y = h * 0.46;
-    sack.castShadow = true;
-    g.add(sack);
-    for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) g.add(kasten(0.05, 0.16, 0.05, mat(0x2f6fb0), x * (l / 2 - 0.08), h * 0.96, z * (b / 2 - 0.08)));
-  } else if (o.art === 'schnittholz') {
-    const lagen = Math.max(1, Math.round(h / 0.1));
-    for (let i = 0; i < lagen; i++) {
-      g.add(kasten(l, h / lagen - 0.025, b, mat(FARBEN.schnittholz, { roughness: 0.8 }), 0, (h / lagen) * (i + 0.5) + 0.012, 0));
-      if (i) g.add(kasten(0.04, 0.025, b, mat(0x8a6a40), 0, (h / lagen) * i, 0));
-    }
-  } else if (o.art === 'kunststoffkisten') {
-    const lagen = Math.max(1, Math.round(h / 0.25));
-    for (let i = 0; i < lagen; i++) g.add(kasten(l - 0.01, h / lagen - 0.01, b - 0.01, mat(FARBEN.kunststoffkisten), 0, (h / lagen) * (i + 0.5), 0));
-  } else {
-    const extra = o.art === 'gitterbox' ? { metalness: 0.5, transparent: true, opacity: 0.75 } : {};
-    g.add(kasten(l, h, b, mat(FARBEN[o.art] ?? 0xbbbbbb, extra), 0, h / 2, 0));
-  }
-  g.traverse((k) => { if (k.isMesh) { k.userData.ziel = { art: 'objekt', id: o.id }; anklickbar.push(k); } });
-  // Umriss: gelb = ausgewählt, grün/rot = Prüfergebnis der Ladeeinheit
-  if (gewaehlt || status !== undefined) {
-    const geo = o.form === 'zylinder' ? new THREE.CylinderGeometry(l / 2 + 0.01, l / 2 + 0.01, h + 0.02, 24) : new THREE.BoxGeometry(l + 0.02, h + 0.02, b + 0.02);
-    const umriss = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), linie(gewaehlt ? 0xffc400 : status ? 0x2f9d55 : 0xd2382c));
-    geo.dispose();
-    umriss.position.y = istBalken(o) ? (o.art === 'klemmbalken' ? 1.2 : 0.9) : h / 2;
-    g.add(umriss);
-  }
-  if (gewaehlt) {
-    g.add(kasten(l + 0.06, 0.012, b + 0.06, mat(0xffc400, { transparent: true, opacity: 0.7 }), 0, 0.006, 0));
-    g.add(kasten(l + 0.02, 0.008, b + 0.02, mat(0xffc400, { transparent: true, opacity: 0.35, depthWrite: false }), 0, h + 0.012, 0));
-  }
-  ladungGruppe.add(g);
-  objektGruppen.set(o.id, g);
-}
 
-// mangelhafte Gurte blinken rot (Deckkraft wird in der Zeichenschleife geändert)
-// ohne Tiefentest: auch sichtbar, wenn der Gurt durch Ladung läuft
-const mangelMat = new THREE.MeshStandardMaterial({ color: 0xff2d2d, emissive: 0xb00000, transparent: true, opacity: 1, depthTest: false });
-const unsichtbar = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-function band(a, b, material, breite = 0.05, dicke = 0.012) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(breite, a.distanceTo(b), dicke), material);
-  if (material === mangelMat) m.renderOrder = 10;
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return m;
-}
-function baueGurt(g, info, gewaehlt) {
-  const { breite: B, hoehe: H } = fahrzeug();
-  const e = 0.012;
-  const liegt = info.getroffen.length > 0;
-  // straff über die Kanten (obere konvexe Hülle), knapp außerhalb der Ladung gezeichnet
-  const punkte = liegt
-    ? info.weg.map(([z, y], i, w) => (y > 0 ? [z + (i <= w.length / 2 ? -e : e) * (Math.abs(z) < B / 2 ? 1 : 0), y + e] : [z, y]))
-    : [[-B / 2, 0.02], [B / 2, 0.02]];
-  const v = punkte.map(([z, y]) => new THREE.Vector3(g.x, H + y, z));
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
-  for (let i = 0; i < v.length - 1; i++) {
-    const sichtbar = band(v[i], v[i + 1], material, ansicht === 'oben' ? 0.07 : 0.05);
-    sichtbar.castShadow = true;
-    ladungGruppe.add(sichtbar);
-    const treffer = band(v[i], v[i + 1], unsichtbar, 0.3, 0.2); // breitere Fläche zum Antippen
-    treffer.userData.ziel = { art: 'gurt', id: g.id };
-    anklickbar.push(treffer);
-    ladungGruppe.add(treffer);
-  }
-  const ratsche = (a, b) => { const r = a.clone().lerp(b, 0.35); ladungGruppe.add(kasten(0.09, 0.13, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z)); };
-  if (liegt) { ratsche(v[0], v[1]); if (g.zweiRatschen) ratsche(v[3], v[2]); }
-  // Kantenschutzwinkel an den oberen Kanten, über die der Gurt läuft
-  if (liegt && g.kantenschutz) {
-    const blau = mat(0x2d6fb0, { roughness: 0.5 });
-    for (let i = 1; i < info.weg.length - 1; i++) {
-      const [z, y] = info.weg[i], s2 = z < 0 ? -1 : 1;
-      ladungGruppe.add(kasten(0.12, 0.012, 0.1, blau, g.x, H + y + 0.006, z - s2 * 0.05));
-      ladungGruppe.add(kasten(0.12, 0.1, 0.012, blau, g.x, H + y - 0.05, z + s2 * 0.006));
-    }
-  }
-}
 
-// Kopflashing wie in der Praxis: Endlosschlaufe (z. B. Rundschlinge) als geschlossener Ring –
-// waagerecht um die Stirnfläche und ein Stück an beiden Seiten entlang, an den Seiten senkrecht nach oben und
-// quer über die Oberseite zurück. Wo sich beide Teile an den Seiten treffen, greift je ein Spanngurt an.
-function baueKopflashing(g, info, gewaehlt) {
-  const { hoehe: H } = fahrzeug();
-  const B = 2 * ankerZ(fahrzeug());
-  const r = info.richtung === 'rueckwaerts' ? -1 : 1, e = 0.012;
-  // Geometrie wie in der Rechnung: Treffpunkt xJ an den Seiten, Ring über die Oberkante der Ladung
-  const yS = H + info.y, oben = H + (info.ringOben ?? info.oben ?? info.y * 2) + e;
-  const xF = info.x + r * e, xJ = info.xJ ?? info.x - r * 0.35, um = Math.abs(xF - xJ);
-  const z0 = info.z0 - e, z1 = info.z1 + e;
-  const farbe = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
-  const breit = 0.07, dick = 0.014;
-  const ring = [
-    kasten(dick, breit, z1 - z0, farbe, xF, yS, (z0 + z1) / 2),          // waagerecht über die Stirnfläche
-    kasten(um, breit, dick, farbe, (xF + xJ) / 2, yS, z0),                 // an der linken Seite entlang
-    kasten(um, breit, dick, farbe, (xF + xJ) / 2, yS, z1),                 // an der rechten Seite entlang
-  ];
-  if (oben - yS > 0.05) {
-    ring.push(kasten(breit, oben - yS, dick, farbe, xJ, (oben + yS) / 2, z0)); // links senkrecht nach oben
-    ring.push(kasten(breit, oben - yS, dick, farbe, xJ, (oben + yS) / 2, z1)); // rechts senkrecht nach oben
-    ring.push(kasten(breit, dick, z1 - z0, farbe, xJ, oben, (z0 + z1) / 2));   // quer über die Oberseite
-  }
-  for (const t of ring) { t.castShadow = true; ladungGruppe.add(t); }
-  // Spanngurte vom Treffpunkt der Schlaufe schräg zum Zurrpunkt am Rahmen, mit Ratsche
-  const gurt = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(0x6f7866, { roughness: 0.6 });
-  for (const [z, zA] of [[z0, -B / 2], [z1, B / 2]]) {
-    const a = new THREE.Vector3(xJ, yS, z), b = new THREE.Vector3(info.ankerX, H, zA);
-    const sichtbar = band(a, b, gurt, 0.05, 0.012);
-    sichtbar.castShadow = true;
-    ladungGruppe.add(sichtbar);
-    const r2 = a.clone().lerp(b, 0.6);
-    ladungGruppe.add(kasten(0.12, 0.08, 0.06, mat(0x2a2e30, { metalness: 0.5, roughness: 0.4 }), r2.x, r2.y, r2.z));
-  }
-  // Trefferflächen zum Antippen
-  const treffer = [[new THREE.Vector3(xF, yS, info.z0), new THREE.Vector3(xF, yS, info.z1)],
-    [new THREE.Vector3(xJ, yS, info.z0), new THREE.Vector3(info.ankerX, H, -B / 2)],
-    [new THREE.Vector3(xJ, yS, info.z1), new THREE.Vector3(info.ankerX, H, B / 2)]];
-  for (const [a, b] of treffer) {
-    const t = band(a, b, unsichtbar, 0.2, 0.3);
-    t.userData.ziel = { art: 'gurt', id: g.id };
-    anklickbar.push(t);
-    ladungGruppe.add(t);
-  }
-}
 
-function baueKopf(g, info, gewaehlt) {
-  if (!info?.getroffen.length) return;
-  if (zurrmittel(g)?.art !== 'kette') { baueKopflashing(g, info, gewaehlt); return; }
-  const { hoehe: H } = fahrzeug();
-  const B = 2 * ankerZ(fahrzeug());
-  const e = 0.03, richtung = info.richtung === 'rueckwaerts' ? -1 : 1, aussen = richtung * e;
-  const v = [[info.ankerX, 0, -B / 2], [info.x + aussen, info.y, info.z0 - e], [info.x + aussen, info.y, info.z1 + e], [info.ankerX, 0, B / 2]]
-    .map(([x, y, z]) => new THREE.Vector3(x, H + y, z));
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
-  for (let i = 0; i < v.length - 1; i++) {
-    const sichtbar = band(v[i], v[i + 1], material, 0.012, ansicht === 'oben' ? 0.07 : 0.05);
-    sichtbar.castShadow = true;
-    ladungGruppe.add(sichtbar);
-    const treffer = band(v[i], v[i + 1], unsichtbar, 0.2, 0.3);
-    treffer.userData.ziel = { art: 'gurt', id: g.id };
-    anklickbar.push(treffer);
-    ladungGruppe.add(treffer);
-  }
-  const r = v[0].clone().lerp(v[1], 0.4);
-  ladungGruppe.add(kasten(0.13, 0.09, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z));
-  // Kantenschoner: Winkelprofil an beiden senkrechten Kanten, um die die Schlinge läuft
-  const schoner = mat(0x2d6fb0, { roughness: 0.5 });
-  const arm = 0.13, dick = 0.015, hoch = 0.16, yS = H + info.y;
-  for (const [zEcke, nachInnen] of [[info.z0, 1], [info.z1, -1]]) {
-    const xAussen = info.x + richtung * (dick / 2 + 0.002);
-    ladungGruppe.add(kasten(dick, hoch, arm, schoner, xAussen, yS, zEcke + nachInnen * (arm / 2 - dick)));
-    ladungGruppe.add(kasten(arm, hoch, dick, schoner, info.x - richtung * (arm / 2 - dick), yS, zEcke - nachInnen * (dick / 2 + 0.002)));
-  }
-}
 
 // Hochkant-Palette: Deckseite zeigt zur angrenzenden Ladung (Ladung dahinter = Deck nach −x)
 function deckNachMinus(p) {
@@ -742,63 +258,26 @@ function deckNachMinus(p) {
   return dahinter && !davor;
 }
 
-const ZURRART = { diagonal: 'Diagonalzurren', schraeg: 'Schrägzurren', frei: 'Einzelgurt' };
 const ECKEN = { vl: 'vorne links', vr: 'vorne rechts', hl: 'hinten links', hr: 'hinten rechts' };
-function baueDirekt(g, info, gewaehlt) {
-  if (!info?.getroffen.length) return;
-  const { hoehe: H } = fahrzeug();
-  const p = new THREE.Vector3(info.p.x, H + info.p.y, info.p.z), a = new THREE.Vector3(info.a.x, H, info.a.z);
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
-  const sichtbar = band(p, a, material, 0.05, 0.012);
-  sichtbar.castShadow = true;
-  ladungGruppe.add(sichtbar);
-  const treffer = band(p, a, unsichtbar, 0.25, 0.25);
-  treffer.userData.ziel = { art: 'gurt', id: g.id };
-  anklickbar.push(treffer);
-  ladungGruppe.add(treffer);
-  ladungGruppe.add(kasten(0.06, 0.06, 0.06, mat(0x30363b, { metalness: 0.6 }), p.x, p.y, p.z)); // Zurrpunkt an der Ladung
-  const r = p.clone().lerp(a, 0.65);
-  ladungGruppe.add(kasten(0.09, 0.13, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z));
-  if (gewaehlt) ladungGruppe.add(kasten(0.12, 0.12, 0.12, mat(0xffc400, { emissive: 0x664400 }), a.x, a.y - 0.05, a.z)); // genutzter Zurrpunkt
-}
 
-function baueBucht(g, info, gewaehlt) {
-  if (!info?.getroffen.length) return;
-  const { hoehe: H } = fahrzeug();
-  const e = ergebnis.ergebnisse.find((x) => x.id === info.getroffen[0])?.einheit;
-  const links = g.seite === 'l', zc = (info.z0 + info.z1) / 2;
-  let punkte;
-  if (e?.rund) {
-    // um den runden Querschnitt herum: von der nahen Oberseite über die Kuppe, die ferne Seite und unten zurück
-    const r = (info.z1 - info.z0) / 2 + 0.015, yc = info.hoehe - r + 0.015;
-    punkte = [];
-    for (let i = 0; i <= 15; i++) {
-      const w = (links ? 135 - i * 15 : 45 + i * 15) * Math.PI / 180;
-      punkte.push([zc + r * Math.cos(w), Math.max(yc + r * Math.sin(w), 0.02)]);
-    }
-  } else {
-    const n = links ? info.z0 - 0.015 : info.z1 + 0.015, w = links ? info.z1 + 0.015 : info.z0 - 0.015;
-    punkte = [[n, info.hoehe + 0.015], [w, info.hoehe + 0.015], [w, 0.02], [zc, 0.02]];
-  }
-  const a = new THREE.Vector3(g.x, H, info.a.z);
-  const v = [a, ...punkte.map(([z, y]) => new THREE.Vector3(g.x, H + y, z)), a];
-  const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
-  for (let i = 0; i < v.length - 1; i++) {
-    if (v[i].distanceTo(v[i + 1]) < 1e-4) continue;
-    ladungGruppe.add(band(v[i], v[i + 1], material, 0.05, 0.012));
-    const treffer = band(v[i], v[i + 1], unsichtbar, 0.25, 0.2);
-    treffer.userData.ziel = { art: 'gurt', id: g.id };
-    anklickbar.push(treffer);
-    ladungGruppe.add(treffer);
-  }
-  const r = a.clone().lerp(v[1], 0.35);
-  ladungGruppe.add(kasten(0.09, 0.13, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z));
-}
 
+// Ladung zeichnen: Teil bauen lassen und in die Szene hängen
+function baueObjekt(o, y, status, gewaehlt, deckNach = false) {
+  const g = baueObjektTeil(o, y, status, gewaehlt, deckNach);
+  ladungGruppe.add(g);
+  objektGruppen.set(o.id, g);
+}
+// Kontext für die Bausteine (vor jedem Zeichnen, weil anklickbar neu angelegt wird)
+function zeichenKontext() {
+  const k = { gruppe: ladungGruppe, anklickbar, f: fahrzeug(), ansicht, ergebnis, gurtMat, zurrmittel };
+  setzeKontext(k);
+  setzeObjektKontext(k);
+}
 function zeichne() {
   leere(ladungGruppe);
   objektGruppen.clear();
   anklickbar = [];
+  zeichenKontext();
   const status = new Map();
   for (const e of ergebnis.ergebnisse) for (const m of e.einheit.mitglieder) status.set(m.id, e.ok);
   for (const m of uebermass.meldungen) if (m.id) status.set(m.id, false);
@@ -1050,7 +529,6 @@ function baueUebermass() {
 const markenFeld = document.getElementById('marken');
 let marken = [];
 const pxProMeter = () => (ansicht === 'oben' ? (behaelter.clientHeight * kameraOben.zoom) / HOEHE_OBEN : Infinity);
-const laenge = (m) => (Math.abs(m) < 1 ? `${Math.round(m * 100)} cm` : `${zahl(m, 2)} m`);
 
 function marke(klasse, html, punkt, nurOben = false) {
   const el = document.createElement('div');
@@ -1328,9 +806,6 @@ function aendere() {
 }
 
 const $ = (id) => document.getElementById(id);
-const zahl = (v, s = 2) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: s });
-const RNAME = { vorwaerts: 'vorwärts', rueckwaerts: 'rückwärts', seitlich: 'seitlich' };
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function einheitName(e) {
   const ladung = e.einheit.mitglieder.filter((o) => o.typ === 'ladung');
@@ -1372,7 +847,6 @@ function objektStatus(o) {
   return { ok: false, text: `✗ ${probleme.slice(0, 2).join(', ')}` };
 }
 const einheitVon = (o) => ergebnis.ergebnisse.find((x) => x.einheit.mitglieder.some((m) => m.id === o.id));
-const SEITE = { hinten: 'hinten', vorne: 'vorne' };
 function gurtStatus(g) {
   const s = gurtStatusText(g);
   const info = ergebnis.gurte.find((i) => i.id === g.id);
@@ -2339,46 +1813,7 @@ function oeffneNetzBlatt() {
     <p class="werte">Das Netz hält alle Einheiten darunter als Block zusammen, auch zur Seite. „Gurt +“ setzt ein Gurtpaar an den Netzrand (links und rechts, erst an die Ecken, dann dazwischen); gespannt drücken sie das Netz und alle Einheiten darunter auf die Fläche (je Seite μ · sin α · S<sub>TF</sub>). Allein sichert das Netz nichts. Nach Norm wird je Verfahren gerechnet, nicht gemischt.</p>
     ${fuss()}`);
 }
-// Netz: Maschen über die Oberseite, an den Rändern ein Stück herunter
-function baueNetz(g, info, gewaehlt) {
-  const H = fahrzeug().hoehe, y = H + (info.oben || 0) + 0.012, haeng = 0.3;
-  const m = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : mat(FARBEN.lasinetz, { roughness: 0.7 });
-  const x0 = g.x - g.l / 2, x1 = g.x + g.l / 2, z0 = g.z - g.b / 2, z1 = g.z + g.b / 2, d = 0.012, w = 0.018, a = 0.2;
-  for (let x = x0; x <= x1 + 1e-6; x += Math.max(a, 0.01)) {
-    ladungGruppe.add(kasten(w, d, g.b, m, x, y, g.z));
-    for (const z of [z0, z1]) ladungGruppe.add(kasten(w, haeng, d, m, x, y - haeng / 2, z));
-  }
-  for (let z = z0; z <= z1 + 1e-6; z += a) {
-    ladungGruppe.add(kasten(g.l, d, w, m, g.x, y, z));
-    for (const x of [x0, x1]) ladungGruppe.add(kasten(d, haeng, w, m, x, y - haeng / 2, z));
-  }
-  for (const z of [z0, z1]) ladungGruppe.add(kasten(g.l, 0.04, d, m, g.x, y - haeng, z)); // Randband
-  for (const x of [x0, x1]) ladungGruppe.add(kasten(d, 0.04, g.b, m, x, y - haeng, g.z));
-  const t = kasten(g.l, 0.05, g.b, unsichtbar, g.x, y, g.z);
-  t.userData.ziel = { art: 'gurt', id: g.id };
-  anklickbar.push(t);
-  ladungGruppe.add(t);
-}
 
-// Netzgurt: links und rechts vom unteren Netzrand zum Zurrpunkt am Rahmen, mit Haken und Ratsche
-function baueNetzgurt(g, info, gewaehlt) {
-  if (!info?.seiten) return;
-  const H = fahrzeug().hoehe;
-  const m = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : gurtMat(g);
-  for (const s of info.seiten) {
-    const a = new THREE.Vector3(g.x, H + info.yRand, s.zR), b = new THREE.Vector3(info.ankerX ?? g.x, H, s.zA);
-    const sichtbar = band(a, b, m, 0.05, 0.012);
-    sichtbar.castShadow = true;
-    ladungGruppe.add(sichtbar);
-    ladungGruppe.add(kasten(0.05, 0.05, 0.03, mat(0x8a949c, { metalness: 0.6 }), a.x, a.y, a.z)); // Haken am Netzrand
-    const r = a.clone().lerp(b, 0.55);
-    ladungGruppe.add(kasten(0.12, 0.08, 0.06, mat(0x8a949c, { metalness: 0.6, roughness: 0.4 }), r.x, r.y, r.z));
-    const t = band(a, b, unsichtbar, 0.2, 0.3);
-    t.userData.ziel = { art: 'gurt', id: g.id };
-    anklickbar.push(t);
-    ladungGruppe.add(t);
-  }
-}
 
 // Holzkeile unter liegende Rollen: unter die ausgewählte, sonst unter alle ohne Keile
 function setzeKeile() {
@@ -2853,18 +2288,6 @@ function szenenBild(kam, breite, hoehe) {
   groesse();
   return url;
 }
-function richtungText(d) {
-  if (d.formschluss) return 'Formschluss';
-  if (d.block) return `im Block, ${zahl(d.block.auslastung * 100, 0)} %`;
-  if (d.brauch === 0) return 'Reibung reicht';
-  if (d.hat === 0) return d.rollt ? 'rollt – ungesichert' : 'ungesichert';
-  return `${{ nieder: 'Niederzurren', kopf: 'Kopfschlinge', direkt: 'Direktzurren', bucht: 'Buchtlashing' }[d.methode] ?? ''} ${zahl(d.auslastung * 100, 0)} %`;
-}
-function gurtArt(g) {
-  if (g.art === 'kopf') return `Kopfschlinge ${SEITE[g.seite]}`;
-  if (g.art === 'direkt') return ZURRART[g.variante] ?? 'Direktzurren';
-  return { bucht: 'Buchtlashing', netz: 'LaSi-Netz', netzgurt: 'Netzgurt (Paar)' }[g.art] ?? 'Niederzurren';
-}
 function oeffneProtokoll() {
   const fenster = window.open('', '_blank');
   if (!fenster) { $('teilen-info').textContent = 'Bitte Pop-ups für diese Seite erlauben, dann noch einmal tippen.'; return; }
@@ -2880,45 +2303,15 @@ function oeffneProtokoll() {
   const bild3d = szenenBild(k3, 1200, 750);
   const bildOben = szenenBild(ko, 1400, Math.round(1400 * (B + 1.2) / (L + 2)));
   auswahl = alteAuswahl; zeichne();
-  const r = ergebnis, um = uebermass, t = (kg) => `${zahl(kg, 0)} kg`;
-  const einheiten = r.ergebnisse.map((e) => {
-    const lr = reihen.find((x) => x.ids.includes(e.id));
-    const k = e.kippen;
-    return `<tr class="${e.ok ? '' : 'nein'}"><td>${lr ? `LR${lr.nr}` : ''}</td><td>${esc(einheitName(e))}</td><td>${t(e.einheit.masse)}</td><td>${zahl(e.einheit.mu)}</td>
-      <td>${richtungText(e.richtungen.vorwaerts)}</td><td>${richtungText(e.richtungen.rueckwaerts)}</td><td>${richtungText(e.richtungen.seitlich)}</td><td>${k.seitlich.ok && k.laengs.ok ? 'standsicher' : 'kippt'}</td><td>${e.ok ? '✓' : '✗'}</td></tr>`;
-  }).join('');
-  const gurte = zustand.gurte.map((g, i) => {
-    const st = gurtStatus(g), info = r.gurte.find((x) => x.id === g.id);
-    const lage = g.art === 'netz' ? `${zahl(g.l, 2)} × ${zahl(g.b, 2)} m` : g.x != null ? `${zahl(L / 2 - g.x, 2)} m ab Stirnwand` : '';
-    const mittel = zurrmittel(g)?.name ?? (g.art === 'netz' ? '' : 'Gurt');
-    return `<tr class="${st.ok ? '' : 'nein'}"><td>${i + 1}</td><td>${esc(gurtArt(g))}</td><td>${esc(mittel)}</td><td>${g.lc ? `${zahl(g.lc, 0)} daN` : ''}</td><td>${g.stf ? `${zahl(g.stf, 0)} daN` : ''}</td><td>${esc(lage)}</td><td>${info?.winkel ? `${zahl(info.winkel, 0)}°` : ''}</td><td>${esc(st.text.replace(/^[✓✗] ?/, ''))}</td></tr>`;
-  }).join('');
-  const achsen = achs.achsen.map((a) => `<tr class="${a.ok ? '' : 'nein'}"><td>${esc(a.name)}</td><td>${t(a.last)}</td><td>${a.max ? t(a.max) : ''}</td></tr>`).join('');
-  const meldungen = [...r.hinweise.map((h) => h.text), ...um.meldungen.map((m) => m.text), ...achs.meldungen.map((m) => m.text)];
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Ladeprotokoll LaSi 3D</title><style>
-    body{font:12px/1.4 system-ui,sans-serif;color:#111;margin:18px} h1{font-size:20px;margin:0} h2{font-size:14px;margin:16px 0 6px;border-bottom:1px solid #999}
-    table{width:100%;border-collapse:collapse;margin:4px 0} td,th{border:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top} th{background:#eef1f3}
-    tr.nein td{background:#fde8e6} .kopf{display:flex;justify-content:space-between;gap:16px;align-items:flex-end} .ok{font-size:16px;font-weight:700}
-    .bilder{display:grid;grid-template-columns:1fr 1fr;gap:8px} img{width:100%;border:1px solid #ccc} .unterschrift{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-top:30px}
-    .unterschrift div{border-top:1px solid #333;padding-top:4px} .klein{color:#555;font-size:10.5px} .knopf{margin:10px 0} @media print{.knopf{display:none}}
-  </style></head><body>
-    <div class="knopf"><button onclick="print()">Drucken / als PDF speichern</button></div>
-    <div class="kopf"><div><h1>Ladeprotokoll</h1><div>${esc(f.name)} · ${new Date().toLocaleString('de-DE')}</div><div>Kennzeichen: ____________________ · Fahrer: ____________________</div></div>
-      <div class="ok" style="color:${r.ok && um.ok && achs.ok ? '#1d7a3c' : '#b3382c'}">${r.ok && um.ok && achs.ok ? '✓ Ladung gesichert' : '✗ Mängel vorhanden'}</div></div>
-    <div class="bilder"><img src="${bild3d}" alt="Ansicht 3D"><img src="${bildOben}" alt="Draufsicht"></div>
-    <h2>Masse und Maße</h2>
-    <table><tr><th>Ladung</th><th>Nutzlast</th><th>Breite</th><th>Höhe</th><th>Länge</th><th>Überstand hinten</th></tr>
-      <tr><td>${t(um.masse)}</td><td>${t(um.nutzlast)}</td><td>${zahl(um.breite, 2)} m</td><td>${zahl(um.hoehe, 2)} m</td><td>${zahl(um.laenge, 2)} m</td><td>${zahl(um.ueberHinten, 2)} m</td></tr></table>
-    <h2>Ladeeinheiten</h2>
-    <table><tr><th>Reihe</th><th>Ladung</th><th>Masse</th><th>μ</th><th>vorwärts</th><th>rückwärts</th><th>seitlich</th><th>Kippen</th><th></th></tr>${einheiten || '<tr><td colspan="9">keine Ladung</td></tr>'}</table>
-    <h2>Zurrmittel und Hilfsmittel</h2>
-    <table><tr><th>Nr.</th><th>Art</th><th>Zurrmittel</th><th>LC</th><th>S<sub>TF</sub></th><th>Lage</th><th>α</th><th>Prüfung</th></tr>${gurte || '<tr><td colspan="8">keine</td></tr>'}</table>
-    <h2>Achslasten</h2><table><tr><th>Achse</th><th>Last</th><th>zulässig</th></tr>${achsen}</table>
-    ${r.stirnwandLast > 0 ? `<p>Stirnwand: ${zahl(r.stirnwandLast / 10, 0)} daN von ${zahl(r.stirnwandMax / 10, 0)} daN</p>` : ''}
-    ${meldungen.length ? `<h2>Hinweise und Mängel</h2><ul>${meldungen.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-    <div class="unterschrift"><div>Verlader (Name, Unterschrift)</div><div>Fahrzeugführer (Name, Unterschrift)</div><div>Ort, Datum</div></div>
-    <p class="klein">Erstellt mit LaSi 3D – Lernhilfe nach dem Verfahren der EN 12195-1. Reibbeiwerte sind Richtwerte; maßgebend sind Norm, Zertifikate, Herstellerangaben, Fahrzeugschein und Typenschild.</p>
-  </body></html>`;
+  // Daten fürs Protokoll sammeln; den Text baut sim/protokoll.js
+  const r = ergebnis, um = uebermass;
+  const html = protokollHtml({
+    fahrzeugName: f.name, ok: r.ok && um.ok && achs.ok, bild3d, bildOben, um, L,
+    einheiten: r.ergebnisse.map((e) => ({ reihe: reihen.find((x) => x.ids.includes(e.id))?.nr, name: einheitName(e), masse: e.einheit.masse, mu: e.einheit.mu, richtungen: e.richtungen, standsicher: e.kippen.seitlich.ok && e.kippen.laengs.ok, ok: e.ok })),
+    gurte: zustand.gurte.map((g) => ({ g, status: gurtStatus(g), winkel: r.gurte.find((x) => x.id === g.id)?.winkel, mittel: zurrmittel(g)?.name })),
+    achsen: achs.achsen, stirnwand: r.stirnwandLast > 0 ? { last: r.stirnwandLast, max: r.stirnwandMax } : null,
+    meldungen: [...r.hinweise.map((h) => h.text), ...um.meldungen.map((m) => m.text), ...achs.meldungen.map((m) => m.text)],
+  });
   fenster.document.open();
   fenster.document.write(html);
   fenster.document.close();
