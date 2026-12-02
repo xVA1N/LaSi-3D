@@ -10,7 +10,7 @@ import { oeffneBuchtBlatt, oeffneDirektBlatt, oeffneGurtBlatt, oeffneKopfBlatt, 
 import { starteFahrt } from './fahrtsim.js';
 import { st } from './geteilt.js';
 import { $, esc, zahl } from './hilfen.js';
-import { gurtZiel, neueBucht, neueDirektzurrung, neueKopfschlinge, neuerEinzelgurt, neuerGurt, neuesFuellmittel, neuesObjekt, setzeKeile, setzeNetz } from './hinzufuegen.js';
+import { gurtZiel, setzeKopfArt, neueBucht, neueDirektzurrung, neueKopfschlinge, neuerEinzelgurt, neuerGurt, neuesFuellmittel, neuesObjekt, setzeKeile, setzeNetz } from './hinzufuegen.js';
 import { direktAbstand, fuehreAus, kopfAbstand, setzeDirekt } from './leiste.js';
 import { steuerOben } from './szene.js';
 import { starteUebung } from './uebung.js';
@@ -201,8 +201,11 @@ blattInhalt.addEventListener('click', (ev) => {
     aendere();
     oeffneKopfBlatt();
   } else if (el.hasAttribute('data-verteiler')) {
-    st.verteilerAn = !st.verteilerAn;
-    el.classList.toggle('an', st.verteilerAn);
+    st.verteilerAn = el.dataset.verteiler === 'epal';
+    for (const c of blattInhalt.querySelectorAll('[data-verteiler]')) c.classList.toggle('an', c === el);
+  } else if (el.dataset.kopfart && g) {
+    setzeKopfArt(g, el.dataset.kopfart);
+    oeffneKopfBlatt();
   } else if (el.dataset.neu) {
     const art = el.dataset.neu, sel = gewaehltesObjekt();
     schliesseBlatt();
