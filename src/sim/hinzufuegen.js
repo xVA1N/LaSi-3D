@@ -126,12 +126,12 @@ export function stelleVerteiler(o, seite) {
   return true;
 }
 
-/** Ausführung einer Kopfschlinge umstellen: 'schlaufe' (nur Endlosschlaufe) oder 'epal' (mit EPAL als Lastverteiler) */
+/** Ausführung eines Kopflashings umstellen: 'schlaufe' (nur Endlosschlaufe) oder 'epal' (mit EPAL als Lastverteiler) */
 export function setzeKopfArt(g, art) {
   const info = st.ergebnis.gurte.find((i) => i.id === g.id);
   if (art === 'schlaufe') {
     const weg = new Set((info?.lastverteilerAlle ?? []).map((v) => v.id));
-    // nur EPAL entfernen, die keine andere Kopfschlinge mehr braucht
+    // nur EPAL entfernen, die keine andere Kopflashing mehr braucht
     for (const i of st.ergebnis.gurte) if (i.id !== g.id && !i.mangel) for (const v of i.lastverteilerAlle ?? []) weg.delete(v.id);
     st.zustand.objekte = st.zustand.objekte.filter((o) => !weg.has(o.id));
   } else {
@@ -172,7 +172,7 @@ export function setzeKeile() {
   const ziele = sel?.form === 'rohr' ? [sel] : sel ? [] : rollen;
   if (!ziele.length) {
     oeffneBlatt(`<h3 id="blatt-titel">Holzkeile</h3><p class="werte">${sel?.form === 'zylinder'
-      ? 'Eine stehende Rolle oder ein Fass rollt nicht weg – Keile wirken nur gegen Rollen. Stehende Rollen sichern: RHM darunter, Niederzurren oder Kopfschlinge, Lücken mit Staupolster oder Kantholz füllen.'
+      ? 'Eine stehende Rolle oder ein Fass rollt nicht weg – Keile wirken nur gegen Rollen. Stehende Rollen sichern: RHM darunter, Niederzurren oder Kopflashing, Lücken mit Staupolster oder Kantholz füllen.'
       : 'Keile gehören unter liegende Rollen (Rohr, Kabeltrommel, Papierrolle liegend). Erst so eine Rolle antippen.'}</p>${fuss(false)}`);
     return;
   }

@@ -50,7 +50,7 @@ test('Gurt ohne Ladung ist mangelhaft und wirkt nicht', () => {
   assert.equal(lauf.beitrag.get('a').reib, 0);
 });
 
-test('Kopfschlinge: ohne Platz dahinter mangelhaft, mit Platz hält sie nach hinten', () => {
+test('Kopflashing: ohne Platz dahinter mangelhaft, mit Platz hält sie nach hinten', () => {
   const eng = neuerLauf({ objekte: [kiste('a', 0), kiste('b', -1.21)], gurte: [], flaeche });
   assert.match(kopfWirkung(eng, { id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1, lc: 2500, stf: 500 }).mangel ?? '', /Kein Platz|läuft durch/);
   const frei = neuerLauf({ objekte: [kiste('a', 0)], gurte: [], flaeche });

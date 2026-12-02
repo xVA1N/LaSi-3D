@@ -11,7 +11,7 @@ test('Frei stehende Ladung: alle Methoden gehen', () => {
   assert.equal(m.verteiler.ok, true);
 });
 
-test('Ladung direkt davor: keine Kopfschlinge vorne, kein Diagonalzurren nach vorne', () => {
+test('Ladung direkt davor: kein Kopflashing vorne, kein Diagonalzurren nach vorne', () => {
   const objekte = [kiste('hinten', 0), kiste('vorne', 1.2, 0, { b: 2.48 })];
   const m = methoden({ objekte, gurte: [] }, flaeche, 'hinten');
   assert.equal(m['kopf-vorne'].ok, false);
@@ -21,7 +21,7 @@ test('Ladung direkt davor: keine Kopfschlinge vorne, kein Diagonalzurren nach vo
   assert.equal(m.nieder.ok, true);
 });
 
-test('An der Stirnwand und hinten eingeklemmt: Kopfschlingen und Lastverteiler gehen nicht', () => {
+test('An der Stirnwand und hinten eingeklemmt: Kopflashings und Lastverteiler gehen nicht', () => {
   const objekte = [kiste('a', 6.2), kiste('b', 5.0)];
   const m = methoden({ objekte, gurte: [] }, flaeche, 'a');
   assert.match(m['kopf-vorne'].grund, /Stirnwand/);

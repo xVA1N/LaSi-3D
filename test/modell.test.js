@@ -97,7 +97,7 @@ test('Mitgelieferte Beispiele sind korrekt gesichert', async () => {
 const hochkant = (id, x, z = 0, b = 1.2) => ({ id, typ: 'palette', art: 'europalette', name: id, material: 'holz', masse: 25, l: 0.144, b, h: b === 1.2 ? 0.8 : 1.2, x, z, drehung: 0, hochkant: true });
 const kopf = (id, ziel, seite = 'hinten', mehr = {}) => ({ id, art: 'kopf', ziel, seite, abstand: 1.0, lc: 2500, stf: 500, ...mehr });
 
-test('Kopfschlinge hinten sichert rückwärts (Direktzurren, μ · 0,75)', () => {
+test('Kopflashing hinten sichert rückwärts (Direktzurren, μ · 0,75)', () => {
   const k = kiste('k', 0, 0, { b: 1.0 });
   const ohne = pruefe({ objekte: [k], flaeche, gurte: [] });
   assert.equal(ohne.ergebnisse[0].richtungen.rueckwaerts.ok, false);
@@ -115,7 +115,7 @@ test('Kopfschlinge hinten sichert rückwärts (Direktzurren, μ · 0,75)', () =>
   assert.equal(r.ergebnisse[0].richtungen.vorwaerts.ok, false); // hinten hält nicht nach vorne
 });
 
-test('Kopfschlinge legt sich um eine hochkant davorstehende Palette', () => {
+test('Kopflashing legt sich um eine hochkant davorstehende Palette', () => {
   const k = kiste('k', 0, 0, { b: 1.0 });
   const p = hochkant('p', -0.6 - 0.072);
   const r = pruefe({ objekte: [k, p], flaeche, gurte: [kopf('s', 'k')] });
@@ -136,7 +136,7 @@ test('Hochkant-Palette zwischen Stirnwand und Ladung gilt als Füllmittel', () =
   assert.equal(lage.get('k').traeger, null);
 });
 
-test('Kopfschlinge ohne Ladung wird gemeldet', () => {
+test('Kopflashing ohne Ladung wird gemeldet', () => {
   const r = pruefe({ objekte: [], flaeche, gurte: [kopf('s', 'weg')] });
   assert.ok(r.hinweise.some((h) => h.id === 's'));
 });
@@ -349,7 +349,7 @@ test('Zurrschiene: Gurte an beliebigen Stellen, höchstens 3 Positionen je Meter
   assert.match(vier.hinweise.find((h) => h.art === 'zurrpunkt').text, /EN 12640/);
 });
 
-test('Kopfschlinge ohne Platz dahinter ist mangelhaft (auch bei runder Ladung)', async () => {
+test('Kopflashing ohne Platz dahinter ist mangelhaft (auch bei runder Ladung)', async () => {
   const { pruefe: p } = await import('../src/modell.js');
   const kiste = { id: 'k', typ: 'ladung', name: 'Kiste', material: 'holz', masse: 500, l: 1.2, b: 0.8, h: 1, x: 0, z: 0, drehung: 0 };
   const rolle = (x) => ({ id: 'r', typ: 'ladung', name: 'Papierrolle', form: 'zylinder', material: 'papier', masse: 1500, l: 1.2, b: 1.2, h: 1.4, x, z: 0, drehung: 0 });
@@ -451,7 +451,7 @@ test('Block nach Norm: Niederzurren und Direktzurren werden nicht gemischt', asy
   const kiste = (id, x) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse: 1000, l: 1.2, b: 1.0, h: 1, x, z: 0, drehung: 0 });
   const nieder = (id, x) => ({ id, x, stf: 500, lc: 2500, zweiRatschen: false });
   const kopf = { id: 'k', art: 'kopf', ziel: 'v', seite: 'vorne', abstand: 1.0, lc: 2500, stf: 500 };
-  // vorne Kopfschlinge, hinten Niederzurren: der Block rechnet je Verfahren, nicht die Summe beider
+  // vorne Kopflashing, hinten Niederzurren: der Block rechnet je Verfahren, nicht die Summe beider
   const r = p({ objekte: [kiste('v', 1.2), kiste('h', 0)], gurte: [kopf, nieder('a', 0)], flaeche });
   const h = r.ergebnisse.find((e) => e.id === 'h').richtungen.vorwaerts;
   assert.ok(h.block);
@@ -462,7 +462,7 @@ test('Block nach Norm: Niederzurren und Direktzurren werden nicht gemischt', asy
   assert.ok(Math.abs(h.block.auslastung - Math.min(nurNieder, nurDirekt)) < 1e-9);
 });
 
-test('Kopfschlinge um eine Reihe: drei EPAL nebeneinander, Kraft nach Masse verteilt', async () => {
+test('Kopflashing um eine Reihe: drei EPAL nebeneinander, Kraft nach Masse verteilt', async () => {
   const { pruefe: p } = await import('../src/modell.js');
   const kiste = (id, z, masse = 400) => ({ id, typ: 'ladung', name: 'Kiste', material: 'holz', masse, l: 1.2, b: 0.8, h: 1, x: 0, z, drehung: 0 });
   const objekte = [kiste('a', -0.8), kiste('b', 0), kiste('c', 0.8, 800)];

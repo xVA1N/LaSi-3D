@@ -2,7 +2,7 @@
 // Ohne Browser, damit es mit `npm test` geprüft werden kann. Die Teile liegen in src/modell/:
 //   grundlagen  Richtungen, Reibbeiwerte, Grenzen, Fußabdruck, Zurrpunkte
 //   stapel      Stapeln, Fugen, Ladeeinheiten, Ladereihen
-//   gurtlage    Lage und Winkel der Gurte (Niederzurren, Kopfschlinge, Direkt-, Buchtlashing)
+//   gurtlage    Lage und Winkel der Gurte (Niederzurren, Kopflashing, Direkt-, Buchtlashing)
 //   raum        Freiraum und Kollision
 //   pruefe      Prüfung der Beladung, in Schritten: gurtwirkung, zurrpunktlast, formschluss, richtungen, blockverband
 export * from './modell/grundlagen.js';

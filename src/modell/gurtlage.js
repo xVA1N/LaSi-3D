@@ -1,4 +1,4 @@
-// Lage der Gurte: Niederzurren (konvexe Hülle), Kopfschlinge, Direkt- und Buchtlashing, Wirkung je Richtung.
+// Lage der Gurte: Niederzurren (konvexe Hülle), Kopflashing, Direkt- und Buchtlashing, Wirkung je Richtung.
 import { fussabdruck, ankerZ, F_MU_DIREKT } from './grundlagen.js';
 
 /** Welche Einheiten ein Gurt bei x überspannt, mit dem wirksamen Zurrwinkel */
@@ -34,12 +34,12 @@ export function gurtLage(gurt, einheiten, flaecheBreite) {
 
 
 /**
- * Kopfschlinge um die Stirnfläche einer Ladeeinheit (Direktzurren in Längsrichtung).
+ * Kopflashing um die Stirnfläche einer Ladeeinheit (Direktzurren in Längsrichtung).
  * Hochkant stehende Paletten direkt an der Fläche dienen als Lastverteiler; die Schlinge liegt dann um sie.
  * Die beiden Schenkel laufen zu Zurrpunkten am Außenrahmen im Abstand `abstand` von der Fläche.
  */
 /**
- * Kopfschlinge um mehrere Einheiten: alle, die quer nebeneinander stehen (Lücke bis 5 cm) und deren Stirnfläche
+ * Kopflashing um mehrere Einheiten: alle, die quer nebeneinander stehen (Lücke bis 5 cm) und deren Stirnfläche
  * auf der Seite der Schlinge bündig ist (bis 5 cm), auf derselben Höhe. Gibt die Reihe und eine gemeinsame Fläche zurück.
  */
 export function kopfReihe(e, einheiten, seite) {

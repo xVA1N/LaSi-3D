@@ -35,10 +35,10 @@ export function pruefe({ objekte, gurte, flaeche }) {
 function aufbauHinweise(lauf, fs, lasten, gurtInfo) {
   const { einheiten, verteiler, flaeche, hinweise } = lauf;
   const L = flaeche.laenge;
-  // Hochkant-Paletten sind nur gehalten als Füllmittel (Formschluss) oder als Lastverteiler einer Kopfschlinge
+  // Hochkant-Paletten sind nur gehalten als Füllmittel (Formschluss) oder als Lastverteiler eines Kopflashings
   for (const v of verteiler) {
     const gehalten = fs.vorne.has(v.id) || fs.hinten.has(v.id) || gurtInfo.some((i) => !i.mangel && i.lastverteilerAlle?.some((x) => x.id === v.id));
-    if (!gehalten) hinweise.push({ art: 'lose', id: v.id, text: 'Hochkant stehende Palette ist nicht gesichert: als Füllmittel vor die Ladung oder als Lastverteiler in eine Kopfschlinge stellen.' });
+    if (!gehalten) hinweise.push({ art: 'lose', id: v.id, text: 'Hochkant stehende Palette ist nicht gesichert: als Füllmittel vor die Ladung oder als Lastverteiler in ein Kopflashing stellen.' });
   }
   // Staupolster müssen zwischen zwei Teilen (oder Teil und Stirnwand/Sperrbalken) eingeklemmt sein
   for (const p of fs.staupolster) {
