@@ -8,14 +8,29 @@ let K = null;
 /** Zeichen-Kontext setzen: { gruppe, anklickbar, f, ansicht, ergebnis, gurtMat, zurrmittel } */
 export function setzeKontext(k) { K = k; }
 
+/**
+ * Gurtweg (Punkte [z, y] der oberen Hülle, von links nach rechts) um `e` nach außen versetzen, damit der Gurt
+ * auf der Ladung liegt und nicht in ihr: jede Ecke entlang der mittleren Außennormale der angrenzenden Stücke.
+ * Die Zurrpunkte (Anfang und Ende) bleiben, wo sie sind.
+ */
+export function aussen(weg, e) {
+  const normale = (a, b) => { const dz = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dz, dy) || 1; return [-dy / n, dz / n]; };
+  return weg.map(([z, y], i) => {
+    if (i === 0 || i === weg.length - 1) return [z, y];
+    const n1 = normale(weg[i - 1], weg[i]), n2 = normale(weg[i], weg[i + 1]);
+    const nz = n1[0] + n2[0], ny = n1[1] + n2[1], n = Math.hypot(nz, ny) || 1;
+    // an einer Ecke so weit, dass beide angrenzenden Stücke den Abstand e haben
+    const k = e / Math.max(0.5, (nz * n1[0] + ny * n1[1]) / n);
+    return [z + (nz / n) * k, y + (ny / n) * k];
+  });
+}
+
 export function baueGurt(g, info, gewaehlt) {
   const { breite: B, hoehe: H } = K.f;
   const e = 0.012;
   const liegt = info.getroffen.length > 0;
   // straff über die Kanten (obere konvexe Hülle), knapp außerhalb der Ladung gezeichnet
-  const punkte = liegt
-    ? info.weg.map(([z, y], i, w) => (y > 0 ? [z + (i <= w.length / 2 ? -e : e) * (Math.abs(z) < B / 2 ? 1 : 0), y + e] : [z, y]))
-    : [[-B / 2, 0.02], [B / 2, 0.02]];
+  const punkte = liegt ? aussen(info.weg, e) : [[-B / 2, 0.02], [B / 2, 0.02]];
   const v = punkte.map(([z, y]) => new THREE.Vector3(g.x, H + y, z));
   const material = gewaehlt ? mat(0xffc400, { emissive: 0x664400 }) : info.mangel ? mangelMat : K.gurtMat(g);
   for (let i = 0; i < v.length - 1; i++) {
