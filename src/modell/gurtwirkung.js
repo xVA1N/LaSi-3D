@@ -24,7 +24,7 @@ export function neuerLauf({ objekte, gurte, flaeche }) {
     hinweise: [],
     zp: flaeche.zurrpunkt ?? ZURRPUNKT_STANDARD,
     anker: [], // Belegungen der Zurrpunkte: { gurt, x, seite, last (daN), zul (daN) }
-    // hochkant stehende Paletten: Lastverteiler für Kopfschlingen und Füllmittel für den Formschluss
+    // hochkant stehende Paletten: Lastverteiler für Kopflashings und Füllmittel für den Formschluss
     verteiler: objekte.filter((o) => o.typ === 'palette' && o.hochkant),
     // Beitrag jedes Gurts zu jeder Einheit
     beitrag: new Map(einheiten.map((e) => [e.id, { reib: 0, kipp: 0, gurte: [], kopf: { vorwaerts: 0, rueckwaerts: 0 }, direkt: leer(), moment: leer(), quellen: { vorwaerts: new Set(), rueckwaerts: new Set(), seitlich: new Set() } }])),
@@ -115,11 +115,11 @@ export function netzWirkung(lauf, g) {
   return info;
 }
 
-/** Kopfschlinge (Kopflashing) um eine Einheit oder eine Reihe; Haltekraft nach Masse verteilt */
+/** Kopflashing (Kopfschlinge mit Endlosschlaufe) um eine Einheit oder eine Reihe; Haltekraft nach Masse verteilt */
 export function kopfWirkung(lauf, g) {
   const { flaeche, zp, beitrag } = lauf;
   const e = einheitMit(lauf, g.ziel);
-  if (!e) return mangel(lauf, g, { id: g.id, art: 'kopf', getroffen: [], winkel: 0 }, 'Kopfschlinge ohne Ladung.');
+  if (!e) return mangel(lauf, g, { id: g.id, art: 'kopf', getroffen: [], winkel: 0 }, 'Kopflashing ohne Ladung.');
   const { reihe, flaeche: stirn } = kopfReihe(e, lauf.einheiten, g.seite);
   const k = kopfLage(g, stirn, lauf.verteiler, flaeche);
   const info = { id: g.id, art: 'kopf', getroffen: reihe.map((x) => x.id), ...k, faktor: undefined };
@@ -128,13 +128,13 @@ export function kopfWirkung(lauf, g) {
   const weg = [{ x: k.ankerX, y: 0, z: -Bz }, { x: k.xJ, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z0 }, { x: k.x, y: k.y, z: k.z1 }, { x: k.xJ, y: k.y, z: k.z1 }, { x: k.ankerX, y: 0, z: Bz }];
   const ring = [{ x: k.xJ, y: k.y, z: k.z0 }, { x: k.xJ, y: k.ringOben, z: k.z0 }, { x: k.xJ, y: k.ringOben, z: k.z1 }, { x: k.xJ, y: k.y, z: k.z1 }];
   if (!k.richtigHerum) return mangel(lauf, g, info, 'Zurrpunkt liegt nicht hinter dem Angriffspunkt der Schlaufe: Zurrpunkte weiter entfernt wählen.');
-  if (reihe.some((x) => x.oben.length)) return mangel(lauf, g, info, 'Auf der Ladung liegt weitere Ladung: die Schlaufe kann nicht über die Oberseite. Kopfschlinge an der oberen Lage anlegen oder den Stapel verbändern.');
+  if (reihe.some((x) => x.oben.length)) return mangel(lauf, g, info, 'Auf der Ladung liegt weitere Ladung: die Schlaufe kann nicht über die Oberseite. Kopflashing an der oberen Lage anlegen oder den Stapel verbändern.');
   const frei = new Set([...reihe.flatMap((x) => x.mitglieder.map((m) => m.id)), ...k.lastverteilerAlle.map((v) => v.id)]);
   const hindernis = durch(lauf, weg, frei) || durch(lauf, ring, frei);
-  if (hindernis) return mangel(lauf, g, info, `Kopfschlinge läuft durch ${hindernis.name}.`);
+  if (hindernis) return mangel(lauf, g, info, `Kopflashing läuft durch ${hindernis.name}.`);
   // Die Schlinge braucht Platz vor bzw. hinter der Fläche, bei jeder Einheit der Reihe
   const raum = reihe.map((x) => freiraum(lauf.objekte, lauf.lage, x, flaeche, g.seite === 'vorne' ? 'vorne' : 'hinten')).sort((a, b) => a.abstand - b.abstand)[0];
-  if (raum.abstand < LUFT_KOPF) return mangel(lauf, g, info, raum.stirnwand ? 'Kopfschlinge an der Stirnwand geht nicht (dort Formschluss).' : `Kein Platz für die Schlinge: ${raum.hindernis.name} steht direkt ${g.seite === 'vorne' ? 'davor' : 'dahinter'}.`);
+  if (raum.abstand < LUFT_KOPF) return mangel(lauf, g, info, raum.stirnwand ? 'Kopflashing an der Stirnwand geht nicht (dort Formschluss).' : `Kein Platz für die Schlinge: ${raum.hindernis.name} steht direkt ${g.seite === 'vorne' ? 'davor' : 'dahinter'}.`);
   const zulKopf = zp.lc * winkelFaktor(zp, k.winkel), lcKopf = Math.min(g.lc, zulKopf);
   info.punkt = punktLast(lauf, g, k.ankerX, -1, lcKopf, k.winkel);
   punktLast(lauf, g, k.ankerX, 1, lcKopf, k.winkel);

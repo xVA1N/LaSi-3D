@@ -53,7 +53,7 @@ export function zeigeLeiste() {
   } else {
     status = gurtStatus(g);
     const mittel = zurrmittel(g) ? ` · ${zurrmittel(g).name}` : '';
-    $('leiste-titel').textContent = g.art === 'netz' ? `LaSi-Netz · ${zahl(g.l, 2)} × ${zahl(g.b, 2)} m` : g.art === 'netzgurt' ? `Netzgurt (Paar) · ${zahl(g.stf, 0)} daN` : g.art === 'kopf' ? `Kopfschlinge ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
+    $('leiste-titel').textContent = g.art === 'netz' ? `LaSi-Netz · ${zahl(g.l, 2)} × ${zahl(g.b, 2)} m` : g.art === 'netzgurt' ? `Netzgurt (Paar) · ${zahl(g.stf, 0)} daN` : g.art === 'kopf' ? `Kopflashing ${SEITE[g.seite]}${mittel} · LC ${zahl(g.lc, 0)} daN`
       : g.art === 'direkt' ? `${ZURRART[g.variante]}${mittel} · LC ${zahl(g.lc, 0)} daN`
       : g.art === 'bucht' ? `Buchtlashing${mittel} · LC ${zahl(g.lc, 0)} daN` : `Zurrgurt · ${zahl(g.stf, 0)} daN`;
     $('pad').classList.add('nur-laengs');
@@ -210,7 +210,7 @@ export function fuehreAus(aktion) {
         const nurHier = new Set(st.ergebnis.gurte.filter((i) => i.getroffen.length === 1 && i.getroffen[0] === e.id).map((i) => i.id));
         st.zustand.gurte = st.zustand.gurte.filter((x) => !nurHier.has(x.id));
       }
-      // Kopfschlingen an gelöschter Ladung: auf andere Ladung der Einheit umhängen, sonst entfernen
+      // Kopflashings an gelöschter Ladung: auf andere Ladung der Einheit umhängen, sonst entfernen
       const rest = e?.einheit.mitglieder.find((m) => m.typ === 'ladung' && !weg.has(m.id));
       for (const k of st.zustand.gurte) if (k.ziel && weg.has(k.ziel) && rest) k.ziel = rest.id;
       st.zustand.gurte = st.zustand.gurte.filter((k) => !k.ziel || !weg.has(k.ziel));

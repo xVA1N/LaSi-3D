@@ -7,11 +7,11 @@ export function richtungText(d) {
   if (d.block) return `im Block, ${zahl(d.block.auslastung * 100, 0)} %`;
   if (d.brauch === 0) return 'Reibung reicht';
   if (d.hat === 0) return d.rollt ? 'rollt – ungesichert' : 'ungesichert';
-  return `${{ nieder: 'Niederzurren', kopf: 'Kopfschlinge', direkt: 'Direktzurren', bucht: 'Buchtlashing' }[d.methode] ?? ''} ${zahl(d.auslastung * 100, 0)} %`;
+  return `${{ nieder: 'Niederzurren', kopf: 'Kopflashing', direkt: 'Direktzurren', bucht: 'Buchtlashing' }[d.methode] ?? ''} ${zahl(d.auslastung * 100, 0)} %`;
 }
 /** Bezeichnung eines Zurrmittels */
 export function gurtArt(g) {
-  if (g.art === 'kopf') return `Kopfschlinge ${SEITE[g.seite]}`;
+  if (g.art === 'kopf') return `Kopflashing ${SEITE[g.seite]}`;
   if (g.art === 'direkt') return ZURRART[g.variante] ?? 'Direktzurren';
   return { bucht: 'Buchtlashing', netz: 'LaSi-Netz', netzgurt: 'Netzgurt (Paar)' }[g.art] ?? 'Niederzurren';
 }

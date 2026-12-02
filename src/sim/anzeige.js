@@ -235,7 +235,7 @@ export function zeigeErgebnis() {
       else if (d.block) text = d.block.hat === 0 ? `ungesichert, auch im Block (${[...new Set(nummern(d.block.ids))].join(', ') || 'Nachbar'} nicht gesichert)` : `im Block mit ${[...new Set(nummern(d.block.ids))].join(', ') || 'Nachbar'} (${d.block.methode === 'direkt' ? 'Direktzurren' : 'Niederzurren'}): ${zahl(d.block.auslastung * 100, 0)} % ausgelastet`;
       else if (d.brauch === 0) text = 'hält durch Reibung';
       else if (d.hat === 0) text = d.rollt ? 'rollt, ungesichert' : 'ungesichert';
-      else text = `${{ kopf: 'Kopfschlinge ', direkt: 'Direktzurren ', bucht: 'Buchtlashing ' }[d.methode] ?? ''}${zahl(d.auslastung * 100, 0)} % ausgelastet`;
+      else text = `${{ kopf: 'Kopflashing ', direkt: 'Direktzurren ', bucht: 'Buchtlashing ' }[d.methode] ?? ''}${zahl(d.auslastung * 100, 0)} % ausgelastet`;
       return `<tr><td>${RNAME[k]}</td><td class="${d.ok ? 'gut' : 'schlecht'}">${text}</td></tr>`;
     }).join('');
     const kq = e.kippen.seitlich, kl = e.kippen.laengs;

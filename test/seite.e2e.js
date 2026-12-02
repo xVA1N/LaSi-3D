@@ -127,7 +127,7 @@ await seite.click('[data-aktion="loeschen"]'); await kurz();
 pruefe((await lage()).objekte.length === z.objekte.length - 3, 'Löschen entfernt die Kiste mit ihrer Palette und Matte');
 pruefe((await lage()).gurte.length === gurteVorher - 1, 'Löschen entfernt auch den Gurt, der nur über der Kiste lag');
 
-// Kopfschlinge mit hochkant gestellter Palette
+// Kopflashing mit hochkant gestellter Palette
 await seite.click('#ladegut-neu'); await seite.click('[data-ladegut="ibc"]'); await kurz();
 const ibc = await seite.evaluate(() => window.lasi.auswahl().id);
 pruefe((await seite.textContent('#leiste-status')).includes('rückwärts'), 'IBC allein ist nach hinten ungesichert');
@@ -135,14 +135,14 @@ const anzahl = (await lage()).objekte.length;
 await seite.click('[data-aktion="gurt"]'); await seite.click('[data-verteiler="epal"]'); await seite.click('[data-neu="kopf-hinten"]'); await kurz(); // EPAL als Lastverteiler einschalten
 const nachKopf = await lage();
 const stehend = nachKopf.objekte.filter((o) => o.hochkant);
-pruefe(nachKopf.objekte.length === anzahl + 1 && stehend.length === 1, 'Kopfschlinge stellt eine Palette hochkant hinter die Ladung');
-pruefe(nachKopf.gurte.some((g) => g.art === 'kopf' && g.ziel === ibc), 'Kopfschlinge hängt an der Ladung');
+pruefe(nachKopf.objekte.length === anzahl + 1 && stehend.length === 1, 'Kopflashing stellt eine Palette hochkant hinter die Ladung');
+pruefe(nachKopf.gurte.some((g) => g.art === 'kopf' && g.ziel === ibc), 'Kopflashing hängt an der Ladung');
 pruefe((await seite.textContent('#leiste-status')).includes('Lastverteiler'), 'Schlinge liegt um die Palette');
-// Ausführung der Kopfschlinge umstellen: nur Schlaufe (EPAL weg), dann wieder mit EPAL
+// Ausführung des Kopflashings umstellen: nur Schlaufe (EPAL weg), dann wieder mit EPAL
 await seite.click('[data-aktion="bearbeiten"]'); await kurz();
 await seite.click('[data-kopfart="schlaufe"]'); await kurz();
 const nurSchlaufe = await lage();
-pruefe(nurSchlaufe.objekte.filter((o) => o.hochkant).length === 0 && nurSchlaufe.gurte.some((g) => g.art === 'kopf' && g.ziel === ibc), 'Kopfschlinge auf Schlaufe umgestellt: EPAL entfernt, Schlinge bleibt');
+pruefe(nurSchlaufe.objekte.filter((o) => o.hochkant).length === 0 && nurSchlaufe.gurte.some((g) => g.art === 'kopf' && g.ziel === ibc), 'Kopflashing auf Schlaufe umgestellt: EPAL entfernt, Schlinge bleibt');
 pruefe(await seite.$eval('[data-kopfart="schlaufe"]', (b) => b.classList.contains('an')), 'Schlaufe ist gewählt');
 await seite.click('[data-kopfart="epal"]'); await kurz();
 const wiederEpal = await lage();
@@ -155,12 +155,12 @@ const pp = await seite.evaluate((id) => window.lasi.bildschirm(id, 0, 0.5), palI
 await seite.mouse.click(pp.x, pp.y); await kurz();
 pruefe(await seite.evaluate(() => window.lasi.auswahl()?.id) === palId, 'Hochkant-Palette lässt sich antippen');
 await seite.click('[data-aktion="gurt"]');
-pruefe(await seite.isEnabled('[data-neu="kopf-hinten"]') && await seite.isDisabled('[data-neu="kopf-vorne"]'), 'An der Palette wird die passende Kopfschlinge angeboten');
+pruefe(await seite.isEnabled('[data-neu="kopf-hinten"]') && await seite.isDisabled('[data-neu="kopf-vorne"]'), 'An der Palette wird die passende Kopflashing angeboten');
 await seite.click('[data-neu="kopf-hinten"]'); await kurz();
-pruefe((await lage()).gurte.filter((g) => g.art === 'kopf').length === kopfVorher, 'Kopfschlinge von der Palette aus angelegt');
+pruefe((await lage()).gurte.filter((g) => g.art === 'kopf').length === kopfVorher, 'Kopflashing von der Palette aus angelegt');
 pruefe((await lage()).objekte.filter((o) => o.hochkant).length === 1, 'dabei keine zweite Palette dazugestellt');
 const karte = await seite.textContent(`[data-waehle="${ibc}"]`);
-pruefe(karte.includes('Kopfschlinge'), 'Prüfung nennt die Kopfschlinge für rückwärts');
+pruefe(karte.includes('Kopflashing'), 'Prüfung nennt das Kopflashing für rückwärts');
 await seite.click('[data-aktion="bearbeiten"]');
 const abstandVorher = (await lage()).gurte.find((g) => g.art === 'kopf').abstand; // neu angelegt am nächsten freien Zurrpunkt
 await seite.click('[data-feld="zurrabstand"] [data-d="1"]'); await kurz();

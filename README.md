@@ -29,7 +29,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 - **Hilfsmittel:** EPAL (liegend und hochkant als Lastverteiler oder Füllmittel), RHM (unter, zwischen oder über der EPAL), Staupolster, Kantholz, Sperr- und Klemmbalken, Holzkeile, LaSi-Netz, Verbändern
 - **Zurrmittel:**
   - Niederzurren
-  - Kopfschlinge bzw. Kopflashing mit Endlosschlaufe, auch um mehrere Einheiten
+  - Kopflashing bzw. Kopflashing mit Endlosschlaufe, auch um mehrere Einheiten
   - Diagonal- und Schrägzurren, Einzelgurt
   - Buchtlashing
   - Netzgurte am LaSi-Netz
@@ -72,7 +72,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 | `src/modell.js` | **Berechnung** (Sammelstelle, lädt die Teile aus `src/modell/`) |
 | `src/modell/grundlagen.js` | Richtungen, Reibbeiwerte, Grenzen, Fußabdruck, Zurrpunkte |
 | `src/modell/stapel.js` | Stapeln, Reibung der Fugen, Ladeeinheiten, Ladereihen |
-| `src/modell/gurtlage.js` | Lage und Winkel der Gurte (Niederzurren, Kopfschlinge, Direkt-, Buchtlashing) |
+| `src/modell/gurtlage.js` | Lage und Winkel der Gurte (Niederzurren, Kopflashing, Direkt-, Buchtlashing) |
 | `src/modell/raum.js` | Freiraum vor/hinter der Ladung, Gurt durch andere Teile |
 | `src/modell/pruefe.js` | Prüfung der Beladung, ruft die Schritte nacheinander auf |
 | `src/modell/gurtwirkung.js` | Schritt 1: Wirkung jedes Gurts auf die Einheiten |
@@ -140,7 +140,7 @@ Je Schenkel: `LC · (cos α · cos β + f_μ · μ · sin α)`.
 - LC ist begrenzt durch die Belastbarkeit des Zurrpunkts.
 - Erforderlich ist `(c − f_μ · μ · c_z) · m · g`.
 - Seitlich zählt die schwächere Seite. Bei einseitig anliegender Bordwand zählt nur die freie Seite.
-- Kopfschlinge, Diagonal-, Schrägzurren, Buchtlashing und schräg gezurrte Netzgurte werden als Direktzurrung gerechnet.
+- Kopflashing, Diagonal-, Schrägzurren, Buchtlashing und schräg gezurrte Netzgurte werden als Direktzurrung gerechnet.
 - Kopflashing: Die Endlosschlaufe greift am Treffpunkt an den Seiten an (bis 0,35 m bzw. ⅓ der Länge hinter der Stirnfläche). Um eine Reihe verteilt sich die Kraft nach Masse.
 
 ### Kein Mischen der Verfahren
@@ -163,7 +163,7 @@ EN 12195-1 enthält keine Regel für das Kombinieren von Niederzurren und Direkt
 
 ### Kippen
 
-Standsicher, wenn `c · h_S ≤ b`. Dabei ist b der Abstand vom Schwerpunkt zur Kippkante, und es gilt c = 0,6 seitlich, 0,8 vorwärts, 0,5 rückwärts. Formschluss bzw. Kopfschlinge halten längs, Gurte über ihre Momente.
+Standsicher, wenn `c · h_S ≤ b`. Dabei ist b der Abstand vom Schwerpunkt zur Kippkante, und es gilt c = 0,6 seitlich, 0,8 vorwärts, 0,5 rückwärts. Formschluss bzw. Kopflashing halten längs, Gurte über ihre Momente.
 
 ### Aufbau und Zurrpunkte
 

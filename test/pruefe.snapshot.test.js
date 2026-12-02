@@ -44,10 +44,10 @@ const nieder = (id, x, mehr = {}) => ({ id, x, stf: 500, lc: 2500, zweiRatschen:
 function eigeneFaelle() {
   const L2 = 6.8;
   return {
-    'Kopfschlinge hinten': { objekte: [kiste('a', 0)], gurte: [nieder('n', 0), { id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1, lc: 2500, stf: 500 }] },
-    'Kopfschlinge mit Lastverteiler': { objekte: [kiste('a', 0), epal('v', -0.672, 0, { hochkant: true, drehung: 90, l: 0.8, b: 1.2, h: 1.2 })], gurte: [{ id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1.2, lc: 2500, stf: 500 }] },
-    'Kopfschlinge Reihe': { objekte: [kiste('a', 0, -0.62), kiste('b', 0, 0.62)], gurte: [{ id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1, lc: 2500, stf: 500 }, nieder('n', 0)] },
-    'Kopfschlinge vorne blockiert': { objekte: [kiste('a', 0), kiste('b', 1.22)], gurte: [{ id: 'k', art: 'kopf', ziel: 'a', seite: 'vorne', abstand: 1, lc: 2500, stf: 500 }] },
+    'Kopflashing hinten': { objekte: [kiste('a', 0)], gurte: [nieder('n', 0), { id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1, lc: 2500, stf: 500 }] },
+    'Kopflashing mit Lastverteiler': { objekte: [kiste('a', 0), epal('v', -0.672, 0, { hochkant: true, drehung: 90, l: 0.8, b: 1.2, h: 1.2 })], gurte: [{ id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1.2, lc: 2500, stf: 500 }] },
+    'Kopflashing Reihe': { objekte: [kiste('a', 0, -0.62), kiste('b', 0, 0.62)], gurte: [{ id: 'k', art: 'kopf', ziel: 'a', seite: 'hinten', abstand: 1, lc: 2500, stf: 500 }, nieder('n', 0)] },
+    'Kopflashing vorne blockiert': { objekte: [kiste('a', 0), kiste('b', 1.22)], gurte: [{ id: 'k', art: 'kopf', ziel: 'a', seite: 'vorne', abstand: 1, lc: 2500, stf: 500 }] },
     Buchtlashing: { objekte: [kiste('a', 0, 0, { h: 1.6, masse: 2000 })], gurte: ['l', 'r'].flatMap((seite, i) => [0.3, -0.3].map((x, j) => ({ id: `b${i}${j}`, art: 'bucht', ziel: 'a', seite, x: x + (seite === 'l' ? 0.1 : -0.1), lc: 2500, stf: 500 }))) },
     Diagonalzurren: { objekte: [kiste('a', 0, 0, { masse: 3000 })], gurte: ['vl', 'vr', 'hl', 'hr'].map((ecke, i) => ({ id: `d${i}`, art: 'direkt', variante: 'diagonal', gruppe: 'g', ziel: 'a', ecke, abstand: 1, anschlag: 0.5, lc: 2500, stf: 500 })) },
     Schraegzurren: { objekte: [kiste('a', 0, 0, { masse: 3000 })], gurte: ['vl', 'vr', 'hl', 'hr'].map((ecke, i) => ({ id: `s${i}`, art: 'direkt', variante: 'schraeg', gruppe: 'g', ziel: 'a', ecke, abstand: 0, anschlag: 0.5, lc: 2500, stf: 500 })) },

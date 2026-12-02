@@ -40,7 +40,7 @@ export function bewerteEinheit(e, b, fs, lasten) {
     const last = schonGezaehlt ? 0 : Math.max(0, (c - mu * cz) * M * G);
     if (anschlag === 'stirnwand') lasten.stirnwand += last;
     else if (anschlag) lasten.balken.set(anschlag, (lasten.balken.get(anschlag) ?? 0) + last);
-    // Direktzurren (Kopfschlinge, Diagonal-, Schrägzurren): μ mit f_μ abgemindert, gerechnet mit LC.
+    // Direktzurren (Kopflashing, Diagonal-, Schrägzurren): μ mit f_μ abgemindert, gerechnet mit LC.
     // Seitlich zählt die schwächere der beiden Seiten; liegt die Ladung nur an einer Bordwand an,
     // muss die Zurrung nur noch zur anderen Seite halten.
     const direkt = r !== 'seitlich' ? b.direkt[r] : bl && !br ? b.direkt.rechts : br && !bl ? b.direkt.links : Math.min(b.direkt.rechts, b.direkt.links);
@@ -62,7 +62,7 @@ export function bewerteEinheit(e, b, fs, lasten) {
 
 /**
  * Kippen um die Unterkante der Einheit, mit allem, was darauf liegt: standsicher, wenn c · h_S ≤ b.
- * Quer halten Gurte über ihre Momente (Direktzurrungen: schwächere Seite); längs halten Formschluss und Kopfschlinge.
+ * Quer halten Gurte über ihre Momente (Direktzurrungen: schwächere Seite); längs halten Formschluss und Kopflashing.
  */
 export function kippenVon(e, b, { vorne, hinten }) {
   const w = e.basis.lz, l = e.basis.lx;

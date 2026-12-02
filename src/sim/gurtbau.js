@@ -1,4 +1,4 @@
-// Zurrmittel in 3D: Niederzurrgurt, Kopfschlinge/Kopflashing, Direkt- und Buchtlashing, LaSi-Netz mit Netzgurten.
+// Zurrmittel in 3D: Niederzurrgurt, Kopflashing/Kopflashing, Direkt- und Buchtlashing, LaSi-Netz mit Netzgurten.
 // Gezeichnet wird in den Kontext K (Gruppe, antippbare Flächen, Fahrzeug, Ansicht), den main.js vor dem Zeichnen setzt.
 import * as THREE from 'three';
 import { ankerZ } from '../modell.js';
