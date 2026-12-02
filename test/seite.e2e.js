@@ -132,12 +132,22 @@ await seite.click('#ladegut-neu'); await seite.click('[data-ladegut="ibc"]'); aw
 const ibc = await seite.evaluate(() => window.lasi.auswahl().id);
 pruefe((await seite.textContent('#leiste-status')).includes('rückwärts'), 'IBC allein ist nach hinten ungesichert');
 const anzahl = (await lage()).objekte.length;
-await seite.click('[data-aktion="gurt"]'); await seite.click('[data-verteiler]'); await seite.click('[data-neu="kopf-hinten"]'); await kurz(); // EPAL als Lastverteiler einschalten
+await seite.click('[data-aktion="gurt"]'); await seite.click('[data-verteiler="epal"]'); await seite.click('[data-neu="kopf-hinten"]'); await kurz(); // EPAL als Lastverteiler einschalten
 const nachKopf = await lage();
 const stehend = nachKopf.objekte.filter((o) => o.hochkant);
 pruefe(nachKopf.objekte.length === anzahl + 1 && stehend.length === 1, 'Kopfschlinge stellt eine Palette hochkant hinter die Ladung');
 pruefe(nachKopf.gurte.some((g) => g.art === 'kopf' && g.ziel === ibc), 'Kopfschlinge hängt an der Ladung');
 pruefe((await seite.textContent('#leiste-status')).includes('Lastverteiler'), 'Schlinge liegt um die Palette');
+// Ausführung der Kopfschlinge umstellen: nur Schlaufe (EPAL weg), dann wieder mit EPAL
+await seite.click('[data-aktion="bearbeiten"]'); await kurz();
+await seite.click('[data-kopfart="schlaufe"]'); await kurz();
+const nurSchlaufe = await lage();
+pruefe(nurSchlaufe.objekte.filter((o) => o.hochkant).length === 0 && nurSchlaufe.gurte.some((g) => g.art === 'kopf' && g.ziel === ibc), 'Kopfschlinge auf Schlaufe umgestellt: EPAL entfernt, Schlinge bleibt');
+pruefe(await seite.$eval('[data-kopfart="schlaufe"]', (b) => b.classList.contains('an')), 'Schlaufe ist gewählt');
+await seite.click('[data-kopfart="epal"]'); await kurz();
+const wiederEpal = await lage();
+pruefe(wiederEpal.objekte.filter((o) => o.hochkant).length === 1, 'wieder mit EPAL als Lastverteiler');
+await seite.click('[data-blatt="fertig"]'); await kurz();
 const kopfVorher = nachKopf.gurte.filter((g) => g.art === 'kopf').length;
 await seite.click('[data-aktion="loeschen"]'); await kurz(); // Schlinge löschen
 const palId = (await lage()).objekte.find((o) => o.hochkant).id;

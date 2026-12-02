@@ -8,7 +8,7 @@ import { FARBEN, css } from './bausteine.js';
 import { feld, fugenListe, fuss, lcChips, oeffneBlatt, stepper } from './fenster.js';
 import { st } from './geteilt.js';
 import { ZURRART, esc, zahl } from './hilfen.js';
-import { gurtZiel } from './hinzufuegen.js';
+import { gurtZiel, verteilerPlatz } from './hinzufuegen.js';
 import { ECKEN } from './zeichnen.js';
 import { fahrzeug, flaeche, gewaehlterGurt, gewaehltesObjekt, objekt } from './zustand.js';
 
@@ -79,7 +79,11 @@ export function oeffneKopfBlatt() {
   const g = gewaehlterGurt();
   if (!g) return;
   const info = st.ergebnis.gurte.find((i) => i.id === g.id);
+  const mitEpal = !!info?.lastverteiler;
+  const ziel = objekt(g.ziel);
+  const platz = mitEpal || !ziel ? { ok: true } : verteilerPlatz(ziel, g.seite);
   oeffneBlatt(`<h3 id="blatt-titel">Kopfschlinge</h3><div class="lage" id="blatt-lage"></div>
+    ${feld('Ausführung', `<div class="chips"><button type="button" data-kopfart="schlaufe" class="${mitEpal ? '' : 'an'}">Kopflashing mit Schlaufe</button><button type="button" data-kopfart="epal" class="${mitEpal ? 'an' : ''}" ${platz.ok ? '' : 'disabled'}>mit EPAL als Lastverteiler</button></div>${platz.ok ? '' : `<p class="werte schlecht">✗ EPAL: ${esc(platz.grund)}</p>`}`)}
     ${feld('Seite der Ladung', `<div class="chips"><button type="button" data-seite="hinten" class="${g.seite === 'hinten' ? 'an' : ''}">hinten (hält nach hinten)</button><button type="button" data-seite="vorne" class="${g.seite === 'vorne' ? 'an' : ''}">vorne (hält nach vorne)</button></div>`)}
     <div class="drei" style="grid-template-columns:1fr 1fr">
       ${feld('Zurrkraft LC', stepper('lc', g.lc, { schritt: 500, min: 500, max: 10000, einheit: 'daN', nk: 0 }) + lcChips(g, 'lc'))}
@@ -159,7 +163,7 @@ export function oeffneGurtWahl() {
       ${seite ? '' : k('frei', 'Einzelgurt frei spannen', 'von einer Ecke zu einem beliebigen Zurrpunkt am Rahmen')}
       ${seite ? '' : k('bucht', 'Buchtlashing (Schlingen je Seite)', 'Schlinge um die Ladung, paarweise links und rechts; hält seitlich, auch gegen Rollen')}
     </div>
-    ${e && !seite ? `<div class="chips"><button type="button" data-verteiler class="${st.verteilerAn && vt?.ok !== false ? 'an' : ''}" ${vt?.ok === false ? 'disabled' : ''}>EPAL hochkant als Lastverteiler dazustellen</button></div>${vt?.ok === false ? `<p class="werte schlecht">✗ EPAL als Lastverteiler: ${esc(vt.grund)}</p>` : ''}` : ''}
+    ${e && !seite ? `<div class="feld"><span>Kopfschlinge als</span><div class="chips"><button type="button" data-verteiler="schlaufe" class="${st.verteilerAn && vt?.ok !== false ? '' : 'an'}">Kopflashing mit Schlaufe</button><button type="button" data-verteiler="epal" class="${st.verteilerAn && vt?.ok !== false ? 'an' : ''}" ${vt?.ok === false ? 'disabled' : ''}>mit EPAL als Lastverteiler</button></div></div>${vt?.ok === false ? `<p class="werte schlecht">✗ EPAL als Lastverteiler: ${esc(vt.grund)}</p>` : ''}` : ''}
     ${seite ? '<p class="werte">Die Schlinge läuft um diese Palette und die Ladung dahinter.</p>' : ''}
     ${!e ? `<p class="werte">${o?.hochkant ? 'Für eine Kopfschlinge die Palette direkt an die Ladung stellen (Knopf „An Wand“ oder ziehen).' : 'Für eine Kopfschlinge zuerst Ladegut antippen.'}</p>` : ''}
     <div style="height:12px"></div>${fuss(false)}`);

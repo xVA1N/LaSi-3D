@@ -84,30 +84,60 @@ export function gurtZiel(o) {
 export function neueKopfschlinge(o, seite) {
   const e = einheitVon(o);
   if (!e) return;
-  // die Schlinge läuft um die ganze Reihe nebeneinander stehender, bündiger Einheiten
-  const { reihe, flaeche: stirn } = kopfReihe(e.einheit, st.ergebnis.ergebnisse.map((x) => x.einheit), seite);
-  const platz = methoden(st.zustand, flaeche(), o.id).verteiler;
-  if (st.verteilerAn && platz.ok && platz[seite]) {
-    const hochkant = () => st.zustand.objekte.filter((p) => p.typ === 'palette' && p.hochkant);
-    const B = fahrzeug().breite;
-    const xFlaeche = seite === 'hinten' ? stirn.f.x0 - 0.072 : stirn.f.x1 + 0.072;
-    // je Einheit eine hochkant gestellte EPAL, wo noch keine anliegt und sie sich nicht mit einer anderen überschneidet
-    for (const x of reihe) {
-      const k = kopfLage({ seite, abstand: 1 }, { ...x, f: { ...x.f, x0: stirn.f.x0, x1: stirn.f.x1 } }, hochkant(), fahrzeug());
-      if (k.lastverteiler) continue;
-      const breit = x.f.z1 - x.f.z0 >= 0.95 ? 1.2 : 0.8;
-      const z = Math.min(Math.max((x.f.z0 + x.f.z1) / 2, -B / 2 + breit / 2), B / 2 - breit / 2); // nicht über den Rand
-      if (hochkant().some((p) => Math.abs(p.x - xFlaeche) < 0.15 && Math.abs(p.z - z) < (p.b + breit) / 2 - 0.01)) continue;
-      st.zustand.objekte.push({
-        ...HILFSMITTEL.find((v) => v.art === 'europalette'), id: neueId('o'), mu: 0, drehung: 0, hochkant: true,
-        l: 0.144, b: breit, h: breit > 1 ? 0.8 : 1.2, x: xFlaeche, z,
-      });
-    }
-  }
+  if (st.verteilerAn) stelleVerteiler(o, seite);
   const g = { id: neueId('g'), art: 'kopf', ziel: o.id, seite, abstand: 1.0, lc: 2500, stf: 500 };
   st.zustand.gurte.push(g);
   freieZurrpunkte([g], (a) => { g.abstand = a; });
   st.auswahl = { art: 'gurt', id: g.id };
+  aendere();
+}
+
+/** Platz für EPAL als Lastverteiler an dieser Seite der Ladung? { ok, grund } */
+export function verteilerPlatz(o, seite) {
+  const platz = methoden(st.zustand, flaeche(), o.id).verteiler;
+  if (platz[seite]) return { ok: true };
+  return { ok: false, grund: platz.grund ?? `kein Platz ${seite === 'hinten' ? 'hinter' : 'vor'} der Ladung` };
+}
+
+/**
+ * EPAL hochkant als Lastverteiler an die Stirnfläche stellen (je Einheit der Reihe eine), falls Platz ist.
+ * Die Schlinge läuft dann um die EPAL statt direkt um die Ladung.
+ */
+export function stelleVerteiler(o, seite) {
+  const e = einheitVon(o);
+  if (!e || !verteilerPlatz(o, seite).ok) return false;
+  // die Schlinge läuft um die ganze Reihe nebeneinander stehender, bündiger Einheiten
+  const { reihe, flaeche: stirn } = kopfReihe(e.einheit, st.ergebnis.ergebnisse.map((x) => x.einheit), seite);
+  const hochkant = () => st.zustand.objekte.filter((p) => p.typ === 'palette' && p.hochkant);
+  const B = fahrzeug().breite;
+  const xFlaeche = seite === 'hinten' ? stirn.f.x0 - 0.072 : stirn.f.x1 + 0.072;
+  // je Einheit eine hochkant gestellte EPAL, wo noch keine anliegt und sie sich nicht mit einer anderen überschneidet
+  for (const x of reihe) {
+    const k = kopfLage({ seite, abstand: 1 }, { ...x, f: { ...x.f, x0: stirn.f.x0, x1: stirn.f.x1 } }, hochkant(), fahrzeug());
+    if (k.lastverteiler) continue;
+    const breit = x.f.z1 - x.f.z0 >= 0.95 ? 1.2 : 0.8;
+    const z = Math.min(Math.max((x.f.z0 + x.f.z1) / 2, -B / 2 + breit / 2), B / 2 - breit / 2); // nicht über den Rand
+    if (hochkant().some((p) => Math.abs(p.x - xFlaeche) < 0.15 && Math.abs(p.z - z) < (p.b + breit) / 2 - 0.01)) continue;
+    st.zustand.objekte.push({
+      ...HILFSMITTEL.find((v) => v.art === 'europalette'), id: neueId('o'), mu: 0, drehung: 0, hochkant: true,
+      l: 0.144, b: breit, h: breit > 1 ? 0.8 : 1.2, x: xFlaeche, z,
+    });
+  }
+  return true;
+}
+
+/** Ausführung einer Kopfschlinge umstellen: 'schlaufe' (nur Endlosschlaufe) oder 'epal' (mit EPAL als Lastverteiler) */
+export function setzeKopfArt(g, art) {
+  const info = st.ergebnis.gurte.find((i) => i.id === g.id);
+  if (art === 'schlaufe') {
+    const weg = new Set((info?.lastverteilerAlle ?? []).map((v) => v.id));
+    // nur EPAL entfernen, die keine andere Kopfschlinge mehr braucht
+    for (const i of st.ergebnis.gurte) if (i.id !== g.id && !i.mangel) for (const v of i.lastverteilerAlle ?? []) weg.delete(v.id);
+    st.zustand.objekte = st.zustand.objekte.filter((o) => !weg.has(o.id));
+  } else {
+    const o = st.zustand.objekte.find((x) => x.id === g.ziel);
+    if (o) stelleVerteiler(o, g.seite);
+  }
   aendere();
 }
 
