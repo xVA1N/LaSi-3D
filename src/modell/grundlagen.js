@@ -20,13 +20,16 @@ export const drehLuecke = (l, b) => Math.min(LUECKE_MAX, Math.max(0.01, Math.hyp
 export const MIN_ANLAGE = 0.5; // Formschluss/Block: Anlage über mindestens die halbe Breite des schmaleren Teils
 
 // Reibbeiwerte μ (Richtwerte) je Material der Ladung und Untergrund
+// Reibbeiwerte nach EN 12195-1:2010, Anhang B, Tabelle B.1 (Boden = Schicht-/Sperrholz, „holz“ = auf EPAL/Kantholz).
+// Ohne Tabellenwert: Annahme (siehe README).
 export const REIBWERTE = {
-  holz: { boden: 0.45, holz: 0.45 },
-  stahl: { boden: 0.3, holz: 0.3 },
-  kunststoff: { boden: 0.2, holz: 0.2 },
-  papier: { boden: 0.3, holz: 0.3 },
-  stein: { boden: 0.4, holz: 0.4 },
+  holz: { boden: 0.45, holz: 0.45 }, // Schnittholz – Schicht-/Sperrholz 0,45
+  stahl: { boden: 0.45, holz: 0.45 }, // Stahlkiste – Schicht-/Sperrholz 0,45; auf Holz gleich angesetzt (Annahme)
+  kunststoff: { boden: 0.2, holz: 0.2 }, // Kunststoffpalette – Schicht-/Sperrholz 0,2
+  papier: { boden: 0.3, holz: 0.3 }, // nicht in der Tabelle (Annahme)
+  stein: { boden: 0.4, holz: 0.55 }, // glatter Beton – Schnittholzlatten 0,55; auf dem Boden 0,4 (Annahme)
 };
+export const STAUPOLSTER_LC = 1000; // zulässige Belastung je Staupolster in daN, Beispielwert (Herstellerangabe maßgebend)
 export const MU_RHM = 0.6;
 export const MU_LADUNG_AUF_LADUNG = 0.3;
 

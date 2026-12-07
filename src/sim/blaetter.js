@@ -2,7 +2,7 @@
 import { unterlage } from '../aktionen.js';
 import { GURTTYPEN, HILFSMITTEL, LADEGUT, MATERIALIEN, istBalken, istLueckenfueller } from '../daten.js';
 import { methoden } from '../methoden.js';
-import { MU_RHM, fugenReibung } from '../modell.js';
+import { MU_RHM, STAUPOLSTER_LC, fugenReibung } from '../modell.js';
 import { einheitVon } from './anzeige.js';
 import { FARBEN, css } from './bausteine.js';
 import { feld, fugenListe, fuss, lcChips, oeffneBlatt, stepper } from './fenster.js';
@@ -46,6 +46,7 @@ export function oeffneObjektBlatt() {
   }
   let mehr = '';
   if (istBalken(o)) mehr = feld('Zulässige Kraft LC', stepper('lc', o.lc ?? 800, { schritt: 50, min: 100, max: 5000, einheit: 'daN', nk: 0 })) + '<p class="werte">Steht auf dem Etikett bzw. in der Herstellerangabe. Der Balken sitzt in den Seitenschienen über die ganze Breite.</p>';
+  else if (o.art === 'staupolster') mehr = feld('Zulässige Belastung', stepper('lc', o.lc ?? STAUPOLSTER_LC, { schritt: 100, min: 100, max: 10000, einheit: 'daN', nk: 0 })) + '<p class="werte">Steht in der Herstellerangabe und hängt von Größe und Lückenbreite ab (Voreinstellung 1000 daN ist ein Beispielwert). In die Lücke stellen: Stirnwand, Ladung oder Sperrbalken auf beiden Seiten. Übliche Staupolster füllen bis etwa 30 cm.</p>';
   else if (istLueckenfueller(o)) mehr = '<p class="werte">Staupolster in die Lücke stellen (Stirnwand, Ladung oder Sperrbalken auf beiden Seiten). Länge = Breite der Lücke, übliche Staupolster füllen bis etwa 30 cm.</p>';
   else if (o.typ !== 'rhm' && !o.hochkant) {
     const auto = fugenReibung({ ...o, mu: 0 }, st.ergebnis.lage.get(o.id).traeger);

@@ -230,3 +230,13 @@ test('Netz: ungesicherte Einheiten unter dem Netz werden als Block gerechnet', (
   assert.equal(a.richtungen.seitlich.block.netz, true);
   assert.equal(a.richtungen.seitlich.ok, true); // 200 / 250
 });
+
+test('Staupolster: trägt die Kraft der Ladung dahinter, Hinweis über der zulässigen Belastung', async () => {
+  const { pruefe } = await import('../src/modell.js');
+  const mit = (lc) => pruefe({ objekte: [kiste('a', stirn - 0.6), polster('p', stirn - 1.3), kiste('b', stirn - 2)].map((o) => (o.id === 'p' && lc ? { ...o, lc } : o)), gurte: [], flaeche });
+  const erwartet = (0.8 - 0.45) * 1000 * G; // nur Kiste b drückt über das Staupolster
+  const r = mit();
+  assert.ok(Math.abs(r.polsterLast.get('p') - erwartet) < 1e-6);
+  assert.ok(!r.hinweise.some((h) => h.art === 'staupolster'));
+  assert.match(mit(300).hinweise.find((h) => h.art === 'staupolster').text, /überlastet: 343 daN, zulässig 300 daN/);
+});

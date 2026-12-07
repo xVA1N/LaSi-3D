@@ -2,7 +2,7 @@
 // 1. Wirkung jedes Gurts (gurtwirkung)  2. Zurrpunkte (zurrpunktlast)  3. Formschluss (formschluss)
 // 4. Bewertung je Einheit (richtungen)  5. Netz und Blockverband (blockverband)  6. Hinweise zu Hilfsmitteln und Aufbau
 import { G } from '../berechnung.js';
-import { fussabdruck, ueberlappt, stirnwandKraft } from './grundlagen.js';
+import { fussabdruck, ueberlappt, stirnwandKraft, STAUPOLSTER_LC } from './grundlagen.js';
 import { neuerLauf, gurtWirkung } from './gurtwirkung.js';
 import { zurrpunktLast } from './zurrpunktlast.js';
 import { formschluss, anlageQuer, luecke } from './formschluss.js';
@@ -26,7 +26,7 @@ export function pruefe({ objekte, gurte, flaeche }) {
   const grenzen = aufbauHinweise(lauf, fs, lasten, gurtInfo);
   return {
     ergebnisse, gurte: gurtInfo, zurrpunkte: zurrpunktInfo, lage,
-    stirnwandLast: lasten.stirnwand, stirnwandMax: grenzen.stirnwandMax, balkenLast: lasten.balken, bordLast: lasten.bord, bordMax: grenzen.bordMax,
+    stirnwandLast: lasten.stirnwand, stirnwandMax: grenzen.stirnwandMax, balkenLast: lasten.balken, polsterLast: lasten.polster, bordLast: lasten.bord, bordMax: grenzen.bordMax,
     hinweise, ok: ergebnisse.every((e) => e.ok) && !hinweise.some((h) => h.art !== 'gurt'),
   };
 }
@@ -47,6 +47,12 @@ function aufbauHinweise(lauf, fs, lasten, gurtInfo) {
     const davor = luecke(L / 2 - f.x1) || andere.some((n) => anlageQuer(f, n) && luecke(n.x0 - f.x1));
     const dahinter = andere.some((n) => anlageQuer(f, n) && luecke(f.x0 - n.x1));
     if (!(davor && dahinter)) hinweise.push({ art: 'lose', id: p.id, text: `${p.name} ist nicht eingeklemmt: in eine Lücke zwischen Ladung, Stirnwand oder Sperrbalken stellen.` });
+  }
+  // Staupolster halten nur bis zur zulässigen Belastung des Herstellers
+  for (const p of fs.staupolster) {
+    if (p.art !== 'staupolster') continue;
+    const last = lasten.polster.get(p.id) ?? 0, zul = p.lc ?? STAUPOLSTER_LC;
+    if (last > zul * 10 + 1e-6) hinweise.push({ art: 'staupolster', id: p.id, text: `${p.name} überlastet: ${Math.round(last / 10)} daN, zulässig ${zul} daN (Herstellerangabe). Stärkeres Staupolster, Sperrbalken oder zusätzlich zurren.` });
   }
   // Sperrbalken halten nur bis zu ihrer zulässigen Kraft (LC)
   for (const b of fs.sperrbalken) {

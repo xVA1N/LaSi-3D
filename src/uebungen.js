@@ -87,6 +87,26 @@ export const UEBUNGEN = [
     start() { const b = baukasten(); for (const z of [-0.55, 0.55]) b.neu('ibc', -3.25, z); b.gurt(-3.25); return b; },
     loesung() { const b = baukasten(); for (const z of [-0.55, 0.55]) { b.neu('rhm', 0.4, z, { l: 1.2, b: 1.0 }); b.neu('ibc', 0.4, z); } b.gurt(0.1, { kantenschutz: true }); b.gurt(0.7, { kantenschutz: true }); return b; },
   },
+  {
+    id: 'staupolster', titel: '8 · Lücke zwischen zwei Reihen', fahrzeugId: 'sattel', stufe: 'mittel',
+    text: 'Die vordere Reihe steht an der Stirnwand, die zweite Reihe 25 cm dahinter. Die zweite Reihe rutscht nach vorne.',
+    tipp: 'Lücke mit einem Staupolster füllen (Länge 25 cm, über die ganze Breite). Dann gibt die vordere Reihe den Formschluss an die Stirnwand weiter.',
+    sterne: { gurte: [2, 3, 4] },
+    start() {
+      const b = baukasten();
+      for (const x of [6.4, 5.35]) { for (const z of [-0.62, 0.62]) { b.neu('europalette', x, z, { drehung: 90 }); b.neu('holzkiste', x, z, { drehung: 90 }); } b.gurt(x); }
+      return b;
+    },
+    loesung() { const b = this.start(); b.neu('staupolster', 5.875, 0, { l: 0.25, b: 2.4, h: 1.0 }); return b; },
+  },
+  {
+    id: 'sperrbalken', titel: '9 · Big Bags ohne viele Gurte', fahrzeugId: 'sattel', stufe: 'schwer',
+    text: 'Zwei Big Bags (je 1000 kg, Kunststoff, μ 0,2) stehen mitten auf der Ladefläche. Ein Gurt reicht bei weitem nicht.',
+    tipp: 'RHM unter die Big Bags: dann hält die Reibung nach hinten und zur Seite. Nach vorne einen Sperrbalken direkt davor setzen (LC 800 daN).',
+    sterne: { gurte: [0, 1, 2] },
+    start() { const b = baukasten(); for (const z of [-0.6, 0.6]) b.neu('bigbag', -2, z); b.gurt(-2); return b; },
+    loesung() { const b = baukasten(); for (const z of [-0.6, 0.6]) { b.neu('rhm', -2, z, { l: 1.0, b: 1.0 }); b.neu('bigbag', -2, z); } b.neu('sperrbalken', -1.46, 0); return b; },
+  },
 ];
 
 /** Gurte und Netzgurte zählen (für die Sterne) */

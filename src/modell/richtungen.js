@@ -5,7 +5,7 @@ import { G, BEIWERTE_STRASSE, SICHERHEIT_NIEDERZURREN } from '../berechnung.js';
 import { RICHTUNGEN, F_MU_DIREKT } from './grundlagen.js';
 
 /** Leere Summen für die Lasten auf Stirnwand, Balken und Bordwände (in N) */
-export const neueLasten = () => ({ stirnwand: 0, balken: new Map(), bord: { links: 0, rechts: 0 } });
+export const neueLasten = () => ({ stirnwand: 0, balken: new Map(), polster: new Map(), bord: { links: 0, rechts: 0 } });
 
 /**
  * @param e Ladeeinheit
@@ -40,6 +40,9 @@ export function bewerteEinheit(e, b, fs, lasten) {
     const last = schonGezaehlt ? 0 : Math.max(0, (c - mu * cz) * M * G);
     if (anschlag === 'stirnwand') lasten.stirnwand += last;
     else if (anschlag) lasten.balken.set(anschlag, (lasten.balken.get(anschlag) ?? 0) + last);
+    // Staupolster auf dem Weg zum Anschlag tragen dieselbe Kraft
+    const weg = r === 'vorwaerts' ? vorne.ueber : r === 'rueckwaerts' ? hinten.ueber : null;
+    if (anschlag && last > 0 && weg) for (let id = weg.get(e.id); id; id = weg.get(id)) if (fs.staupolster.some((p) => p.id === id)) lasten.polster.set(id, (lasten.polster.get(id) ?? 0) + last);
     // Direktzurren (Kopflashing, Diagonal-, Schrägzurren): μ mit f_μ abgemindert, gerechnet mit LC.
     // Seitlich zählt die schwächere der beiden Seiten; liegt die Ladung nur an einer Bordwand an,
     // muss die Zurrung nur noch zur anderen Seite halten.

@@ -34,10 +34,18 @@ export function tabellen() {
   const z = (v) => v.toLocaleString('de-DE', { minimumFractionDigits: 2 });
   return [
     { titel: 'Reibbeiwerte im Simulator (Richtwerte)', kopf: ['Fuge', 'μ'], zeilen: [
-      ...Object.entries(REIBWERTE).map(([k, w]) => [`${MATERIALIEN[k]} auf Ladefläche bzw. Holz`, z(w.boden)]),
+      ...Object.entries(REIBWERTE).flatMap(([k, w]) => (w.holz === w.boden ? [[`${MATERIALIEN[k]} auf Ladefläche bzw. Holz`, z(w.boden)]] : [[`${MATERIALIEN[k]} auf Ladefläche`, z(w.boden)], [`${MATERIALIEN[k]} auf Holz (EPAL, Kantholz)`, z(w.holz)]])),
       ['mit RHM (rutschhemmendem Material)', z(MU_RHM)],
       ['Ladung auf Ladung', z(MU_LADUNG_AUF_LADUNG)],
-    ], fuss: 'Verbindlich sind EN 12195-1 Anhang B, Messungen oder Herstellerzertifikate (RHM).' },
+    ], fuss: 'Holz, Stahl und Kunststoff nach EN 12195-1 Tabelle B.1; Papier/Karton, Stein auf dem Boden und Ladung auf Ladung sind Annahmen. Verbindlich sind Norm, Messungen oder Zertifikate (RHM).' },
+    { titel: 'Reibbeiwerte nach EN 12195-1, Tabelle B.1', kopf: ['Materialpaarung', 'μ'], zeilen: [
+      ['Schnittholz – Schicht-/Sperrholz', '0,45'], ['Schnittholz – geriffeltes Aluminium', '0,4'], ['Schnittholz – Schrumpffolie', '0,3'], ['Schnittholz – Stahlblech', '0,3'],
+      ['Hobelholz – Schicht-/Sperrholz', '0,3'], ['Hobelholz – geriffeltes Aluminium', '0,25'], ['Hobelholz – Stahlblech', '0,2'],
+      ['Kunststoffpalette – Schicht-/Sperrholz', '0,2'], ['Kunststoffpalette – geriffeltes Aluminium', '0,15'], ['Kunststoffpalette – Stahlblech', '0,15'],
+      ['Stahlkiste – Schicht-/Sperrholz', '0,45'], ['Stahlkiste – geriffeltes Aluminium', '0,3'], ['Stahlkiste – Stahlblech', '0,2'],
+      ['rauer Beton – Schnittholzlatten', '0,7'], ['glatter Beton – Schnittholzlatten', '0,55'],
+      ['rutschhemmende Matte aus Gummi', '0,6'], ['rutschhemmende Matte aus anderem Werkstoff', 'wie bescheinigt'],
+    ], fuss: 'Für saubere Flächen ohne Eis, Öl und Fett. Nicht besenrein oder mit Reif, Eis oder Schnee: höchstens 0,2 (EU-Leitlinien).' },
     { titel: 'Beiwerte Straßenverkehr (EN 12195-1)', kopf: ['Richtung', 'c', 'f_s Niederzurren'], zeilen: [['nach vorne', '0,8', '1,25'], ['nach hinten', '0,5', '1,1'], ['zur Seite', '0,5 (Kippen 0,6)', '1,1']] },
     { titel: 'Zurrpunkte (EN 12640)', kopf: ['zulässige Gesamtmasse', 'LC je Zurrpunkt'], zeilen: [['3,5 – 7,5 t', '800 daN'], ['über 7,5 – 12 t', '1000 daN'], ['über 12 t', '2000 daN'], ['Stirnwand-Zurrpunkte', '1000 daN']] },
     { titel: 'Aufbau (EN 12642)', kopf: ['Wand', 'Code L', 'Code XL'], zeilen: [['Stirnwand', '40 % der Nutzlast, max. 5000 daN', '50 % der Nutzlast'], ['Rückwand', '25 % der Nutzlast, max. 3100 daN', '30 % der Nutzlast'], ['Seitenwand', '30 % der Nutzlast', '40 % der Nutzlast']], fuss: 'Werte für geschlossene Aufbauten; bei Planenaufbauten können die Seitenwerte abweichen. Code XL gilt nur mit Zertifikat des Aufbaus.' },

@@ -19,8 +19,10 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 
 **Startseite**
 - Simulator „Ladungssicherung 3D“
-- Übungsaufgaben (7 Aufgaben mit Prüfen, Tipp, Musterlösung, Sternen)
-- Lernkarten (24 Karten) und Tabellen zum Nachschlagen
+- Übungsaufgaben (9 Aufgaben mit Prüfen, Tipp, Musterlösung, Sternen)
+- Lernkarten (24 Karten) und Tabellen zum Nachschlagen (u. a. Reibbeiwerte nach EN 12195-1 Tabelle B.1)
+- Wissenstest (20 Fragen, Auswertung, Druck als Nachweis der Unterweisung)
+- Beamer-Modus: große Schrift für den Unterricht (Knopf „⛶ Beamer“, bleibt gespeichert)
 - Rechner: Niederzurren, Diagonalzurren, Sicherungskraft, Kippen, Belastungswinkel, Stirnwand – jeweils mit Bild, Formel und eingesetzten Werten
 
 **Simulator**
@@ -47,7 +49,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 | Datei | Inhalt |
 |---|---|
 | `index.html` | Grundgerüst: Startseite, Rechnerseite, Simulator mit Bedienfeld |
-| `src/start.js` | Startseite, Navigation (`#3d`, `#uebung`, `#rechner/…`, `#lernkarten`, `#tabellen`), Rechner-Oberfläche |
+| `src/start.js` | Startseite, Navigation (`#3d`, `#uebung`, `#rechner/…`, `#lernkarten`, `#tabellen`, `#test`), Rechner-Oberfläche |
 | `src/main.js` | Startet den Simulator (lädt die Teile aus `src/sim/`) |
 | `src/sim/zustand.js` | Beladung, Auswahl, Verlauf, Zugriff auf Fahrzeug und Teile |
 | `src/sim/geteilt.js` | gemeinsame Werte, die mehrere Teile ändern (`st.zustand`, `st.auswahl`, `st.ergebnis` …) |
@@ -88,7 +90,8 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 | `src/aktionen.js` | Bearbeitungsschritte (verschieben, an die Wand, Unterlage, Stellplätze, Überschneidung) |
 | `src/methoden.js` | Vorprüfung in der Gurtwahl (welche Methode geht) |
 | `src/daten.js` | Fahrzeuge, Ladegut, Hilfsmittel, Zurrmittel, Beispiele |
-| `src/uebungen.js`, `src/lernen.js` | Übungsaufgaben, Lernkarten, Tabellen |
+| `src/uebungen.js`, `src/lernen.js`, `src/testfragen.js` | Übungsaufgaben, Lernkarten, Tabellen, Testfragen |
+| `src/lernseiten.js`, `src/unterricht.css` | Lernkarten, Tabellen, Wissenstest und Beamer-Modus (Oberfläche) |
 | `src/teilen.js` | Beladung als Link (komprimiert) |
 | `src/style.css` | Aussehen (hell/dunkel, Handy) |
 | `test/*.test.js` | Tests der Berechnung (Node), `modell-schritte.test.js` prüft jeden Schritt einzeln |
@@ -149,7 +152,7 @@ EN 12195-1 enthält keine Regel für das Kombinieren von Niederzurren und Direkt
 
 ### Formschluss und Blockverband
 
-- **Formschluss:** Anschläge sind die Stirnwand (nach vorne), Sperr- und Klemmbalken (beide Richtungen) und Bordwände (seitlich). Der Formschluss geht über anliegende Ladung, hochkant stehende EPAL, Staupolster und Kantholz weiter.
+- **Formschluss:** Anschläge sind die Stirnwand (nach vorne), Sperr- und Klemmbalken (beide Richtungen) und Bordwände (seitlich). Der Formschluss geht über anliegende Ladung, hochkant stehende EPAL, Staupolster und Kantholz weiter. Staupolster tragen die Kraft der Ladung dahinter nur bis zu ihrer zulässigen Belastung (Herstellerangabe, einstellbar).
   - Erlaubte Lücke: so groß, dass sich die Ladung darin nicht um die Hochachse herausdrehen kann (Lücke < Diagonale − Länge in Schubrichtung), höchstens 15 cm. Beispiel: Kiste 1,2 × 0,8 m → 15 cm, schmale Ladung 1,2 × 0,3 m → 3,7 cm. Runde Ladung, Füllmittel und hochkant EPAL: 3 cm.
   - Anlage über mindestens die halbe Breite des schmaleren Teils, auf gleicher Höhe.
 - **Blockverband:** Hält eine Einheit allein nicht, zählt in Schubrichtung die Sicherung aller Einheiten, die sie anschiebt. Gerechnet wird je Verfahren getrennt.
@@ -193,13 +196,11 @@ Grenzen nach § 22 StVO und § 32 StVZO:
 
 Diese Werte sind **eigene Annahmen oder nicht an der Norm geprüft** und sollten von einer Fachkraft für Ladungssicherung bestätigt werden:
 
-- **Reibbeiwerte** (`REIBWERTE` in `src/modell/grundlagen.js`):
-  - Holz 0,45, Kunststoff 0,2: nach EN 12195-1 Anhang B aus dem Gedächtnis.
-  - Stahl 0,3, Papier/Karton 0,3, Stein 0,4: nicht geprüft.
-  - RHM 0,6: üblicher Wert, maßgebend ist das Zertifikat.
-  - Ladung auf Ladung 0,3: Annahme.
+- **Reibbeiwerte** (`REIBWERTE` in `src/modell/grundlagen.js`), Boden = Schicht-/Sperrholz:
+  - nach EN 12195-1 Tabelle B.1: Holz 0,45 (Schnittholz), Stahl 0,45 (Stahlkiste), Kunststoff 0,2 (Kunststoffpalette), Stein auf Holz 0,55 (glatter Beton auf Schnittholzlatten), RHM aus Gummi 0,6 (sonst wie bescheinigt).
+  - Annahmen: Stahl auf Holz 0,45 wie auf Sperrholz; Papier/Karton 0,3 und Stein auf dem Boden 0,4 (nicht in der Tabelle); Ladung auf Ladung 0,3.
 - **Formschluss und Anlage:** Mindestanlage 50 %; Lücke nach dem Herausdrehen-Kriterium, höchstens 15 cm (verbreitete Praxisangabe, u. a. aus Zertifikaten nach EN 12642 Code XL; keine Norm legt die Lücke fest), runde Ladung 3 cm.
-- **Staupolster** ohne Kraftgrenze.
+- **Staupolster:** zulässige Belastung 1000 daN als Beispielwert (einstellbar); maßgebend ist die Herstellerangabe für Größe und Lückenbreite.
 - **Blockverband und LaSi-Netz** als vereinfachtes Modell.
 - **Kopflashing:** Treffpunkt 0,35 m hinter der Stirnfläche, Schlaufe bei ¾ der Höhe.
 - **Belastungswinkel:** Achse des Anschlagpunkts senkrecht.
@@ -218,5 +219,6 @@ Diese Werte sind **eigene Annahmen oder nicht an der Norm geprüft** und sollten
 - [Kloska, Schäkel](https://www.kloska.com/wp-content/uploads/2020/07/Schaekel-und-Schwerlastzubehoer-2.pdf): Belastungswinkel
 - [BG BAU, Baustein A 070](https://www.bgbau.de/fileadmin/Medien-Objekte/Medien/Bausteine/a_070/a_070.pdf): Vorspannkraft nicht über der Zugkraft des Zurrpunkts
 - [logistivo](https://logistivo.com/de/ladungssicherung-berechnen-online-sicherungskraft): f_s-Werte
+- [BG ETEM, Ratgeber Lkw 226-2 DP](https://www.berufskraftfahrer-online.de/images/ladungssicherung/pdf/226-2_DP.pdf): Reibbeiwerte aus DIN EN 12195-1:2011-06, Tabelle B.1
 - [Michael Girbes, Formschluss](https://www.michael-girbes.de/formschluss-und-formschluessig/): Lücke nicht genormt, verbreitet 15 cm (EN 12642 Code XL)
 - StVO § 22, StVZO §§ 32, 34

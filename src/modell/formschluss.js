@@ -33,7 +33,8 @@ export function anlageLaengs(a, b) {
 
 /**
  * Formschluss aller Glieder (Einheiten, hochkant EPAL, Staupolster/Kantholz).
- * vorne/hinten: Map Glied-ID → Anschlag ('stirnwand' oder ID des Balkens), an dem es am Ende hängt.
+ * vorne/hinten: Map Glied-ID → Anschlag ('stirnwand' oder ID des Balkens), an dem es am Ende hängt;
+ *   .ueber: Map Glied-ID → Nachbar, über den die Kraft weiterläuft.
  * bordLinks/bordRechts: Glieder, die (über Nachbarn) an der Bordwand anliegen.
  */
 export function formschluss({ objekte, einheiten, verteiler, lage, flaeche }) {
@@ -46,7 +47,7 @@ export function formschluss({ objekte, einheiten, verteiler, lage, flaeche }) {
     ...[...verteiler, ...staupolster].map((v) => ({ id: v.id, f: { ...fussabdruck(v), ...hoch(v) }, laengs: ABSTAND_FORMSCHLUSS, quer: ABSTAND_FORMSCHLUSS })),
   ];
   const kette = (nachVorne) => {
-    const anschlag = new Map();
+    const anschlag = new Map(), ueber = new Map();
     let weiter = true;
     while (weiter) {
       weiter = false;
@@ -57,10 +58,11 @@ export function formschluss({ objekte, einheiten, verteiler, lage, flaeche }) {
         const balken = sperrbalken.find((b) => { const fb = fussabdruck(b); return anlageQuer(e.f, fb) && luecke(nachVorne ? fb.x0 - e.f.x1 : e.f.x0 - fb.x1, e.laengs); });
         if (!a && balken) a = balken.id;
         const n = !a && glieder.find((n) => anschlag.has(n.id) && anlageQuer(e.f, n.f) && luecke(nachVorne ? n.f.x0 - e.f.x1 : e.f.x0 - n.f.x1, e.laengs));
-        if (n) a = anschlag.get(n.id);
+        if (n) { a = anschlag.get(n.id); ueber.set(e.id, n.id); }
         if (a) { anschlag.set(e.id, a); weiter = true; }
       }
     }
+    anschlag.ueber = ueber; // Glied → Nachbar, über den die Kraft weitergeht
     return anschlag;
   };
   // Bordwände: seitlicher Formschluss, wenn Ladung (unterhalb der Bordwandoberkante) an der Bordwand oder an

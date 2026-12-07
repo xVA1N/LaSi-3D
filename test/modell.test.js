@@ -31,14 +31,14 @@ test('S_TF über 0,5 · LC wird gekappt und gemeldet', () => {
 });
 
 test('Stapel: Ladung auf Palette wird eine Einheit mit kleinstem μ', () => {
-  const objekte = [palette('p', 0), { ...kiste('k', 0), material: 'stahl', masse: 400, b: 0.8 }];
+  const objekte = [palette('p', 0), { ...kiste('k', 0), material: 'kunststoff', masse: 400, b: 0.8 }];
   const lage = stapeln(objekte);
   assert.equal(lage.get('k').y, 0.144);
   assert.equal(lage.get('k').traeger.id, 'p');
   const { einheiten } = ladeeinheiten(objekte);
   assert.equal(einheiten.length, 1);
   assert.equal(einheiten[0].masse, 425);
-  assert.equal(einheiten[0].mu, 0.3);
+  assert.equal(einheiten[0].mu, 0.2);
 });
 
 test('RHM unter der Palette hebt μ dieser Fuge auf 0,6', () => {
@@ -523,7 +523,7 @@ test('Netzgurte: an den Ecken schräg zur Mitte (halten auch längs), dazwischen
   assert.equal(gerade.gurte[1].ankerX, 0);
   const sinM = 0.6 / Math.hypot(1.305 - 0.93, 0.6);
   const summeM = gerade.ergebnisse.reduce((s, e) => s + e.richtungen.seitlich.verfahren.nieder.hat, 0);
-  assert.ok(Math.abs(summeM - 2 * 0.3 * sinM * 5000) < 1e-6); // je Seite μ · sin α · F_T
+  assert.ok(Math.abs(summeM - 2 * 0.45 * sinM * 5000) < 1e-6); // je Seite μ · sin α · F_T
   assert.equal(gerade.ergebnisse[0].richtungen.vorwaerts.verfahren.direkt.hat, 0);
   // Eckpaare: Zurrpunkt zur Mitte, halten längs als Direktzurrung
   const ecken = p({ objekte, gurte: [netz, paar('a', -0.58), paar('b', 0.58)], flaeche });
