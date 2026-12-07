@@ -21,7 +21,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 - Simulator „Ladungssicherung 3D“
 - Übungsaufgaben (9 Aufgaben mit Prüfen, Tipp, Musterlösung, Sternen)
 - Lernkarten (24 Karten) und Tabellen zum Nachschlagen (u. a. Reibbeiwerte nach EN 12195-1 Tabelle B.1)
-- Wissenstest (20 Fragen, Auswertung, Druck als Nachweis der Unterweisung)
+- Wissenstest (je Durchgang 20 zufällige aus 42 Fragen, Auswertung, Druck als Nachweis der Unterweisung)
 - Beamer-Modus: große Schrift für den Unterricht (Knopf „⛶ Beamer“, bleibt gespeichert)
 - Rechner: Niederzurren, Diagonalzurren, Sicherungskraft, Kippen, Belastungswinkel, Stirnwand – jeweils mit Bild, Formel und eingesetzten Werten
 
@@ -42,7 +42,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
   - Ziehen und Pfeile, ohne dass Teile ineinander rutschen
   - Ganze Ladereihe verschieben, Stellplätze für EPAL
   - Rückgängig/Wiederholen, Maßkette, Draufsicht und 3D
-- **Speichern, Link teilen, Ladeprotokoll** (drucken bzw. als PDF speichern)
+- **Speichern, Link teilen, Ladeprotokoll** (drucken bzw. als PDF speichern; mit Angaben zur Beförderung, Rechengrundlage und Kontrolle vor Abfahrt, angelehnt an EN 12195-1 Anhang C)
 
 ## Projektaufbau
 

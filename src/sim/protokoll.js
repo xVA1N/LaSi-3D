@@ -37,11 +37,15 @@ export function protokollHtml(d) {
     table{width:100%;border-collapse:collapse;margin:4px 0} td,th{border:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top} th{background:#eef1f3}
     tr.nein td{background:#fde8e6} .kopf{display:flex;justify-content:space-between;gap:16px;align-items:flex-end} .ok{font-size:16px;font-weight:700}
     .bilder{display:grid;grid-template-columns:1fr 1fr;gap:8px} img{width:100%;border:1px solid #ccc} .unterschrift{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-top:30px}
-    .unterschrift div{border-top:1px solid #333;padding-top:4px} .klein{color:#555;font-size:10.5px} .knopf{margin:10px 0} @media print{.knopf{display:none}}
+    .unterschrift div{border-top:1px solid #333;padding-top:4px} .klein{color:#555;font-size:10.5px} .felder th{width:18%} .felder td{width:32%;height:20px} .haken td:first-child{width:18px;font-size:14px} h2{break-after:avoid} .knopf{margin:10px 0} @media print{.knopf{display:none}}
   </style></head><body>
     <div class="knopf"><button onclick="print()">Drucken / als PDF speichern</button></div>
-    <div class="kopf"><div><h1>Ladeprotokoll</h1><div>${esc(d.fahrzeugName)} · ${new Date().toLocaleString('de-DE')}</div><div>Kennzeichen: ____________________ · Fahrer: ____________________</div></div>
+    <div class="kopf"><div><h1>Ladeprotokoll</h1><div>${esc(d.fahrzeugName)} · ${new Date().toLocaleString('de-DE')}</div><div>Kennzeichen Zugfahrzeug/Anhänger: ____________________ · Fahrer: ____________________</div></div>
       <div class="ok" style="color:${d.ok ? '#1d7a3c' : '#b3382c'}">${d.ok ? '✓ Ladung gesichert' : '✗ Mängel vorhanden'}</div></div>
+    <h2>Beförderung</h2>
+    <table class="felder"><tr><th>Ladestelle / Absender</th><td></td><th>Entladestelle / Empfänger</th><td></td></tr>
+      <tr><th>Ladegut</th><td></td><th>Gefahrgut</th><td>☐ nein &nbsp; ☐ ja, UN-Nr. ______</td></tr>
+      <tr><th>Aufbau nach EN 12642</th><td>☐ Code L &nbsp; ☐ Code XL &nbsp; ☐ ohne</td><th>Ladefläche</th><td>☐ besenrein, trocken, ohne Eis/Öl</td></tr></table>
     <div class="bilder"><img src="${bild3d}" alt="Ansicht 3D"><img src="${bildOben}" alt="Draufsicht"></div>
     <h2>Masse und Maße</h2>
     <table><tr><th>Ladung</th><th>Nutzlast</th><th>Breite</th><th>Höhe</th><th>Länge</th><th>Überstand hinten</th></tr>
@@ -53,7 +57,12 @@ export function protokollHtml(d) {
     <h2>Achslasten</h2><table><tr><th>Achse</th><th>Last</th><th>zulässig</th></tr>${achsen}</table>
     ${d.stirnwand ? `<p>Stirnwand: ${zahl(d.stirnwand.last / 10, 0)} daN von ${zahl(d.stirnwand.max / 10, 0)} daN</p>` : ''}
     ${meldungen.length ? `<h2>Hinweise und Mängel</h2><ul>${meldungen.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+    <h2>Rechengrundlage (EN 12195-1, Straße)</h2>
+    <p>Beschleunigungsbeiwerte c: vorwärts 0,8 · rückwärts 0,5 · seitlich 0,5 (Kippen 0,6). Sicherheitsbeiwert Niederzurren f<sub>s</sub>: vorwärts 1,25, sonst 1,1. Direktzurren: μ · f<sub>μ</sub> mit f<sub>μ</sub> = 0,75, gerechnet mit LC. Niederzurren mit S<sub>TF</sub>, höchstens 0,5 · LC. Reibbeiwerte μ nach Tabelle B.1 bzw. Zertifikat (RHM).</p>
+    <h2>Kontrolle vor Abfahrt</h2>
+    <table class="haken">${['Zurrmittel mit lesbarem Etikett, ohne Schäden (Einschnitte, Nähte, Beschläge)', 'Kantenschutz an scharfen Kanten', 'RHM vollflächig unter der Ladung, nicht verrutscht', 'Zurrmittel gespannt, Vorspannung gleichmäßig', 'Lücken gefüllt, Staupolster und Sperrbalken fest', 'Bordwände, Türen und Plane geschlossen', 'Achslasten und Gesamtmasse eingehalten', 'Nachspannen nach den ersten Kilometern bzw. nach starker Bremsung']
+      .map((x) => `<tr><td>☐</td><td>${x}</td></tr>`).join('')}</table>
     <div class="unterschrift"><div>Verlader (Name, Unterschrift)</div><div>Fahrzeugführer (Name, Unterschrift)</div><div>Ort, Datum</div></div>
-    <p class="klein">Erstellt mit LaSi 3D – Lernhilfe nach dem Verfahren der EN 12195-1. Reibbeiwerte sind Richtwerte; maßgebend sind Norm, Zertifikate, Herstellerangaben, Fahrzeugschein und Typenschild.</p>
+    <p class="klein">Aufbau angelehnt an das Ladungssicherungsprotokoll in EN 12195-1, Anhang C (informativ). Erstellt mit LaSi 3D – Lernhilfe nach dem Verfahren der EN 12195-1. Reibbeiwerte sind Richtwerte; maßgebend sind Norm, Zertifikate, Herstellerangaben, Fahrzeugschein und Typenschild.</p>
   </body></html>`;
 }

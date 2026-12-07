@@ -1,6 +1,7 @@
 // Wissenstest für die Unterweisung: Frage, richtige Antwort (zuerst), falsche Antworten.
 // Die Antworten werden beim Anzeigen gemischt. Inhalte als Lernhilfe; maßgebend sind die Normen.
 export const BESTANDEN_AB = 0.8; // Anteil richtiger Antworten zum Bestehen
+export const FRAGEN_JE_TEST = 20; // je Durchgang zufällig aus allen Fragen
 
 export const TESTFRAGEN = [
   ['Mit welchem Beschleunigungsbeiwert c wird nach vorne gerechnet (Straße, EN 12195-1)?', '0,8', ['0,5', '0,6', '1,0']],
@@ -23,4 +24,26 @@ export const TESTFRAGEN = [
   ['Wozu dient Kantenschutz?', 'Er schützt Gurt und Ladung und verteilt die Kraft', ['Er erhöht die LC des Gurts', 'Er ersetzt das RHM', 'Er ist nur bei Ketten nötig']],
   ['Wann kippt Ladung?', 'Wenn c · Schwerpunkthöhe größer ist als der Abstand des Schwerpunkts zur Kippkante', ['Wenn sie höher als 1 m ist', 'Wenn μ kleiner als 0,3 ist', 'Nur bei Kurvenfahrt über 50 km/h']],
   ['Wie viel muss die Lenkachse mindestens tragen (Richtwert)?', '20 % der tatsächlichen Gesamtmasse', ['5 %', '50 %', 'die halbe Nutzlast']],
+  ['Wofür steht WLL?', 'Working Load Limit – Tragfähigkeit beim Heben', ['Höchste Zurrkraft beim Niederzurren', 'Vorspannkraft der Ratsche', 'Reibbeiwert der Ladefläche']],
+  ['Wie viele Zurrmittel braucht man beim Diagonalzurren einer Kiste mindestens?', '4, an jeder Ecke eins', ['1', '2', '8']],
+  ['Wann wirkt ein Gurt beim Niederzurren am besten?', 'Bei steilem Zurrwinkel, nahe 90°', ['Bei flachem Winkel unter 30°', 'Wenn er waagerecht läuft', 'Der Winkel spielt keine Rolle']],
+  ['Ungefähr wie viel Gewichtskraft entspricht 1 daN?', 'etwa 1 kg', ['etwa 10 kg', 'etwa 100 kg', 'etwa 0,1 kg']],
+  ['Was hält die Rückwand nach EN 12642 Code L?', '25 % der Nutzlast, höchstens 3100 daN', ['40 % der Nutzlast', '50 % der Nutzlast', 'nichts']],
+  ['Was halten die Seitenwände nach EN 12642 Code XL?', '40 % der Nutzlast', ['30 % der Nutzlast', '80 % der Nutzlast', '5000 daN fest']],
+  ['Welche LC muss ein Zurrpunkt bei Fahrzeugen über 7,5 bis 12 t mindestens haben (EN 12640)?', '1000 daN', ['800 daN', '2000 daN', '400 daN']],
+  ['Darf ein Zurrgurt geknotet werden?', 'Nein', ['Ja, wenn er zu lang ist', 'Ja, mit Kantenschutz', 'Nur bei Kopflashing']],
+  ['Darf man eine Ratsche mit einem Rohr als Hebel nachspannen?', 'Nein, Hebel und Verlängerungen sind nicht erlaubt', ['Ja, das erhöht die Sicherheit', 'Ja, bis LC', 'Nur bei Ketten']],
+  ['Wer ist für die Ladungssicherung verantwortlich?', 'Fahrer, Halter und Verlader', ['Nur der Fahrer', 'Nur der Absender', 'Nur der Empfänger']],
+  ['Wie hoch darf ein Lkw mit Ladung höchstens sein?', '4,00 m', ['3,50 m', '4,50 m', '4,20 m']],
+  ['Wie breit darf ein Lkw mit Ladung höchstens sein?', '2,55 m', ['2,40 m', '2,80 m', '3,00 m']],
+  ['Wie weit darf Ladung nach hinten überstehen?', '1,5 m, bei Fahrten bis 100 km bis 3 m', ['0,5 m', 'unbegrenzt mit Fahne', '5 m']],
+  ['Was bewirkt rutschhemmendes Material (RHM)?', 'Es erhöht den Reibbeiwert', ['Es ersetzt alle Zurrmittel', 'Es senkt die Achslast', 'Es erhöht die LC der Gurte']],
+  ['Gestapelte Ladung ist nicht verbändert. Wie wird gesichert?', 'Jede Lage muss für sich gesichert sein', ['Nur die unterste Lage', 'Nur die oberste Lage', 'Gar nicht, das Gewicht hält']],
+  ['Mit welcher Kraft wird beim Direktzurren gerechnet?', 'Mit der LC (begrenzt durch den Zurrpunkt)', ['Mit S_TF', 'Mit 0,5 · S_TF', 'Mit der Handkraft']],
+  ['Was ist ein Kopflashing?', 'Eine Schlinge um die Stirnseite der Ladung, sichert in eine Richtung', ['Ein Gurt quer über die Ladung', 'Ein Netz über der Ladung', 'Ein Sperrbalken vor der Ladung']],
+  ['Mit welchem Beiwert c wird zur Seite gegen Kippen gerechnet?', '0,6', ['0,5', '0,8', '1,0']],
+  ['Der Reibbeiwert wird größer. Was passiert?', 'Es werden weniger Zurrmittel gebraucht', ['Es werden mehr Zurrmittel gebraucht', 'Die Ladung kippt eher', 'Nichts']],
+  ['Wozu dient ein Lastverteilungsplan?', 'Er zeigt, wie viel Ladung wo stehen darf, ohne Achsen zu überlasten', ['Er ersetzt das Ladeprotokoll', 'Er gibt die Zahl der Gurte an', 'Er zeigt den Reibbeiwert']],
+  ['Was gilt für die Ladefläche vor dem Beladen?', 'Besenrein, ohne Eis, Öl und Fett', ['Nass ist besser', 'Etwas Sand erhöht die Reibung', 'Egal, mit RHM']],
+  ['Was muss nach den ersten Kilometern geprüft werden?', 'Die Vorspannung der Zurrmittel (nachspannen)', ['Der Reifendruck der Ladung', 'Nichts mehr', 'Nur die Plane']],
 ];
