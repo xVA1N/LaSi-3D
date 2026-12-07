@@ -1,0 +1,28 @@
+/* Unterricht: Wissenstest, Beamer-Modus, Druck */
+.beamer-knopf { float: right; font-size: .85rem; padding: 4px 10px; }
+#rechner .beamer-knopf { margin-top: 2px; }
+.beamer-knopf[aria-pressed="true"] { background: var(--gut); color: #fff; }
+.testfrage .frage { font-size: 1.15rem; font-weight: 700; margin: 14px 0; }
+.testwahl { display: grid; gap: 8px; }
+.testwahl button { text-align: left; padding: 12px 14px; background: var(--karte); color: var(--text); border: 1px solid var(--rand); border-radius: 12px; }
+.testwahl button.an { border-color: var(--gut); box-shadow: inset 0 0 0 2px var(--gut); }
+.testergebnis { display: flex; flex-direction: column; gap: 4px; margin: 14px 0; padding: 14px 16px; border-radius: 14px; background: var(--karte); border: 2px solid var(--rand); }
+.testergebnis.gut { border-color: var(--gut); } .testergebnis.schlecht { border-color: var(--schlecht); }
+.testergebnis b { font-size: 1.2rem; }
+.testliste { padding-left: 22px; } .testliste li { margin: 0 0 10px; }
+.testliste li.gut { color: var(--text); } .testliste li.schlecht { color: var(--schlecht); }
+.testliste li.schlecht b { color: var(--text); }
+.unterschrift { margin: 28px 0 14px; }
+.nachweis input { margin-top: 4px; }
+/* Beamer: alles größer, Startseite breiter */
+html.beamer, html.beamer body { font-size: 22px; }
+html.beamer .start { max-width: 1100px; }
+html.beamer .marke { font-size: 16px; }
+html.beamer .marke.wand, html.beamer .marke.seite { font-size: 15px; }
+html.beamer .lernkarte .frage, html.beamer .testfrage .frage { font-size: 1.5rem; }
+html.beamer .lernkarte .antwort { font-size: 1.3rem; }
+@media print {
+  .beamer-knopf, .zurueck, .knoepfe { display: none !important; }
+  html.beamer, html.beamer body { font-size: 12pt; }
+  .start { max-width: none; padding: 0; }
+}

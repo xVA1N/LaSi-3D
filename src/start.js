@@ -3,7 +3,7 @@ import { niederzurren, zurrwinkel, K_FAKTOR } from './berechnung.js';
 import { sicherungskraft, diagonalzurren, kippen, belastungswinkel } from './rechner.js';
 import { REIBWERTE, MU_RHM } from './modell.js';
 import { MATERIALIEN } from './daten.js';
-import { LERNKARTEN, tabellen } from './lernen.js';
+import { zeigeLernkarten, zeigeTabellen, zeigeTest, beamerKnopf } from './lernseiten.js';
 
 const $ = (id) => document.getElementById(id);
 const zahl = (v, nk = 0) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }) : '–');
@@ -11,7 +11,8 @@ const RICHTUNG = { vorwaerts: 'nach vorne', rueckwaerts: 'nach hinten', seitlich
 
 // Reibpaarungen zur Auswahl (Richtwerte), dazu eigener Wert
 const PAARUNGEN = [
-  ...Object.entries(REIBWERTE).map(([k, w]) => [String(w.boden), `${MATERIALIEN[k]} auf Ladefläche (μ ${zahl(w.boden, 2)})`]),
+  // gleiche Werte zusammenfassen (z. B. Holz und Stahl 0,45)
+  ...[...new Set(Object.values(REIBWERTE).map((w) => w.boden))].sort((a, b) => b - a).map((mu) => [String(mu), `${Object.keys(REIBWERTE).filter((k) => REIBWERTE[k].boden === mu).map((k) => MATERIALIEN[k]).join(', ')} auf Ladefläche (μ ${zahl(mu, 2)})`]),
   [String(MU_RHM), `Mit RHM (μ ${zahl(MU_RHM, 2)})`],
   ['eigen', 'Eigener Wert …'],
 ];
@@ -324,41 +325,11 @@ function zeigeRechner(r) {
   aktualisiere();
 }
 
-// ---------- Lernkarten ----------
-function zeigeLernkarten() {
-  let reihe = LERNKARTEN.map((_, i) => i), pos = 0, offen = false, gewusst = 0;
-  const mische = () => { reihe = reihe.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); pos = 0; gewusst = 0; offen = false; };
-  const male = () => {
-    const [frage, antwort] = LERNKARTEN[reihe[pos]];
-    $('rechner-inhalt').innerHTML = `<h1><span class="sym">?</span> Lernkarten</h1><p class="unter">Karte ${pos + 1} von ${reihe.length} · gewusst: ${gewusst}</p>
-      <button type="button" class="lernkarte ${offen ? 'offen' : ''}" id="karte"><span class="frage">${frage}</span>${offen ? `<span class="antwort">${antwort}</span>` : '<span class="werte">Antippen zum Umdrehen</span>'}</button>
-      <div class="knoepfe">${offen ? '<button type="button" data-k="gewusst">✓ Gewusst</button><button type="button" class="leise" data-k="weiter">✗ Noch nicht</button>' : ''}
-        <button type="button" class="leise" data-k="zurueck">← Zurück</button><button type="button" class="leise" data-k="mischen">Mischen</button></div>`;
-  };
-  $('rechner-inhalt').onclick = (ev) => {
-    if (ev.target.closest('#karte')) { offen = !offen; male(); return; }
-    const k = ev.target.closest('[data-k]')?.dataset.k;
-    if (k === 'gewusst') { gewusst++; pos = (pos + 1) % reihe.length; offen = false; }
-    if (k === 'weiter') { pos = (pos + 1) % reihe.length; offen = false; }
-    if (k === 'zurueck') { pos = (pos - 1 + reihe.length) % reihe.length; offen = false; }
-    if (k === 'mischen') mische();
-    if (k) male();
-  };
-  male();
-}
-// ---------- Tabellen ----------
-function zeigeTabellen() {
-  $('rechner-inhalt').onclick = null;
-  $('rechner-inhalt').innerHTML = `<h1><span class="sym">≡</span> Tabellen</h1><p class="unter">Zum Nachschlagen – Werte als Lernhilfe</p>
-    ${tabellen().map((t) => `<section class="rechenweg"><h2>${t.titel}</h2><table class="tabelle"><tr>${t.kopf.map((k) => `<th>${k}</th>`).join('')}</tr>
-      ${t.zeilen.map((z) => `<tr>${z.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>${t.fuss ? `<p class="hinweis">${t.fuss}</p>` : ''}</section>`).join('')}`;
-}
-
 // ---------- Navigation ----------
 let simulatorGeladen = false;
 function zeige() {
   const h = location.hash.replace(/^#/, '');
-  const seite = h === 'lernkarten' || h === 'tabellen' ? h : null;
+  const seite = ['lernkarten', 'tabellen', 'test'].includes(h) ? h : null;
   const rechner = (h.startsWith('rechner/') && RECHNER.find((r) => r.id === h.slice(8))) || (seite && { seite });
   const sim = h === '3d' || h === 'uebung';
   $('start').hidden = sim || !!rechner;
@@ -367,9 +338,11 @@ function zeige() {
   document.body.classList.toggle('sim', sim);
   if (rechner?.seite === 'lernkarten') zeigeLernkarten();
   else if (rechner?.seite === 'tabellen') zeigeTabellen();
+  else if (rechner?.seite === 'test') zeigeTest();
   else if (rechner) { $('rechner-inhalt').onclick = null; zeigeRechner(rechner); }
   if (sim && !simulatorGeladen) { simulatorGeladen = true; import('./main.js'); }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', zeige);
+beamerKnopf();
 zeige();

@@ -1,7 +1,7 @@
 // Rechnen und Anzeigen: Prüfung, Status, Ergebnisliste, Achslasten
 import { lastverteilungsplan, pruefeAchslasten } from '../achslast.js';
 import { istBalken, istLueckenfueller, ladeflaeche } from '../daten.js';
-import { ladereihen, pruefe, rechenkraftDaN } from '../modell.js';
+import { ladereihen, pruefe, rechenkraftDaN, STAUPOLSTER_LC } from '../modell.js';
 import { GRENZEN, pruefeUebermass } from '../uebermass.js';
 import { linie } from './bausteine.js';
 import { zeigeTeilwahl } from './bedienfeld.js';
@@ -60,7 +60,12 @@ export function einheitName(e) {
 export function objektStatus(o) {
   const e = st.ergebnis.ergebnisse.find((x) => x.einheit.mitglieder.some((m) => m.id === o.id));
   if (!e) {
-    if (istLueckenfueller(o)) return st.ergebnis.hinweise.some((h) => h.art === 'lose' && h.id === o.id) ? { ok: false, text: '✗ nicht eingeklemmt: in eine Lücke stellen' } : { ok: true, text: '✓ füllt die Lücke (Formschluss)' };
+    if (istLueckenfueller(o)) {
+      if (st.ergebnis.hinweise.some((h) => h.art === 'lose' && h.id === o.id)) return { ok: false, text: '✗ nicht eingeklemmt: in eine Lücke stellen' };
+      if (o.art !== 'staupolster') return { ok: true, text: '✓ füllt die Lücke (Formschluss)' };
+      const last = (st.ergebnis.polsterLast?.get(o.id) ?? 0) / 10, zul = o.lc ?? STAUPOLSTER_LC;
+      return last > zul + 1e-6 ? { ok: false, text: `✗ überlastet: ${zahl(last, 0)} von ${zahl(zul, 0)} daN` } : { ok: true, text: `✓ füllt die Lücke, trägt ${zahl(last, 0)} von ${zahl(zul, 0)} daN` };
+    }
     if (istBalken(o)) {
       const last = (st.ergebnis.balkenLast.get(o.id) ?? 0) / 10;
       return last > (o.lc ?? 800) + 1e-6 ? { ok: false, text: `✗ überlastet: ${zahl(last, 0)} von ${zahl(o.lc ?? 800, 0)} daN` } : { ok: true, text: last > 0 ? `✓ hält ${zahl(last, 0)} von ${zahl(o.lc ?? 800, 0)} daN` : 'hält nichts: direkt an die Ladung setzen' };
