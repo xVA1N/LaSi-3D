@@ -1,6 +1,6 @@
 // Lernseiten der Startseite: Lernkarten, Tabellen, Wissenstest (Unterweisung) und Beamer-Modus.
 import { LERNKARTEN, tabellen } from './lernen.js';
-import { TESTFRAGEN, BESTANDEN_AB } from './testfragen.js';
+import { TESTFRAGEN, BESTANDEN_AB, FRAGEN_JE_TEST } from './testfragen.js';
 import './unterricht.css';
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +40,7 @@ export function zeigeTabellen() {
 // ---------- Wissenstest ----------
 export function zeigeTest() {
   let fragen = [], antworten = [], pos = 0, fertig = false;
-  const neu = () => { fragen = mische(TESTFRAGEN).map(([f, r, falsch]) => ({ f, r, wahl: mische([r, ...falsch]) })); antworten = []; pos = 0; fertig = false; };
+  const neu = () => { fragen = mische(TESTFRAGEN).slice(0, FRAGEN_JE_TEST).map(([f, r, falsch]) => ({ f, r, wahl: mische([r, ...falsch]) })); antworten = []; pos = 0; fertig = false; };
   const male = () => {
     if (fertig) return maleErgebnis();
     const q = fragen[pos];
