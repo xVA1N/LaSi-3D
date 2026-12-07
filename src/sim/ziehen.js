@@ -1,6 +1,6 @@
 // Antippen und Ziehen in der Ansicht, Einrasten, Ansicht umschalten
 import * as THREE from 'three';
-import { UEBERSTAND_MAX, bewegGruppe, stellplaetze, stufeSetzen, ueberschneidung } from '../aktionen.js';
+import { UEBERSTAND_MAX, ziehGruppe, stellplaetze, stufeSetzen, ueberschneidung } from '../aktionen.js';
 import { fussabdruck, naechsterZurrpunkt } from '../modell.js';
 import { aendere, aktualisiere, aktualisiereBald } from './anzeige.js';
 import { fahrt } from './fahrtsim.js';
@@ -82,8 +82,10 @@ behaelter.addEventListener('pointerdown', (ev) => {
   const ziel = treffer.object.userData.ziel;
   if (ziel.art === 'platz' || st.auswahl?.id !== ziel.id) { tippZiel = ziel; return; }
   steuerung().enabled = false;
-  let gruppe = [], wurzel = null;
-  if (ziel.art === 'objekt') ({ gruppe, wurzel } = bewegGruppe(st.zustand.objekte, st.ergebnis.lage, objekt(ziel.id)));
+  // Ladung löst sich beim Ziehen von ihrer Unterlage (außer verbändert); die Unterlage bleibt stehen
+  let gruppe = [], wurzel = null, unterlage = [];
+  if (ziel.art === 'objekt') ({ gruppe, wurzel, unterlage } = ziehGruppe(st.zustand.objekte, st.ergebnis.lage, objekt(ziel.id)));
+  const frei = new Set(unterlage.map((a) => a.id));
   const yEbene = fahrzeug().hoehe + (wurzel ? st.ergebnis.lage.get(wurzel.id).y : 0);
   const { punkt } = treffe(ev, yEbene);
   // Netzgurt: den Punkt ziehen, der näher am Finger ist (oben am Netzrand oder unten am Zurrpunkt)
@@ -97,7 +99,7 @@ behaelter.addEventListener('pointerdown', (ev) => {
     const unten = Math.min(...info.seiten.map((sd) => abstand(bild(info.ankerX, H, sd.zA))));
     netzPunkt = unten < oben ? 'unten' : 'oben';
   }
-  ziehen = { ziel, wurzel, yEbene, start: punkt, bewegt: false, netzPunkt, schonUeberschnitten: gruppe.length > 0 && !!ueberschneidung(st.zustand.objekte, new Set(gruppe.map((a) => a.id))), positionen: new Map(gruppe.map((a) => [a.id, { x: a.x, z: a.z }])), gurtX: netzPunkt === 'unten' ? st.ergebnis.gurte.find((i) => i.id === ziel.id).ankerX : ziel.art === 'gurt' ? (gurt(ziel.id).art === 'kopf' || gurt(ziel.id).art === 'direkt' ? gurt(ziel.id).ankerX ?? gurt(ziel.id).abstand : gurt(ziel.id).x) : 0 };
+  ziehen = { ziel, wurzel, yEbene, start: punkt, bewegt: false, netzPunkt, frei, schonUeberschnitten: gruppe.length > 0 && !!ueberschneidung(st.zustand.objekte, new Set(gruppe.map((a) => a.id)), frei), positionen: new Map(gruppe.map((a) => [a.id, { x: a.x, z: a.z }])), gurtX: netzPunkt === 'unten' ? st.ergebnis.gurte.find((i) => i.id === ziel.id).ankerX : ziel.art === 'gurt' ? (gurt(ziel.id).art === 'kopf' || gurt(ziel.id).art === 'direkt' ? gurt(ziel.id).ankerX ?? gurt(ziel.id).abstand : gurt(ziel.id).x) : 0 };
   renderer.domElement.setPointerCapture(ev.pointerId);
 }, { capture: true });
 
@@ -131,9 +133,9 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
     const setze = (x, z) => { for (const [id, p] of ziehen.positionen) { const a = objekt(id); a.x = p.x + x; a.z = p.z + z; } };
     setze(vx, vz);
     // nicht in andere Teile hineinschieben: sonst nur längs oder nur quer weiter (an der Kante entlang), sonst stehen bleiben
-    if (!ziehen.schonUeberschnitten && ueberschneidung(st.zustand.objekte, ids)) {
+    if (!ziehen.schonUeberschnitten && ueberschneidung(st.zustand.objekte, ids, ziehen.frei)) {
       const l = ziehen.letzt ?? { vx: 0, vz: 0 };
-      const frei = [[vx, l.vz], [l.vx, vz], [l.vx, l.vz]].find(([x, z]) => { setze(x, z); return !ueberschneidung(st.zustand.objekte, ids); }) ?? [l.vx, l.vz];
+      const frei = [[vx, l.vz], [l.vx, vz], [l.vx, l.vz]].find(([x, z]) => { setze(x, z); return !ueberschneidung(st.zustand.objekte, ids, ziehen.frei); }) ?? [l.vx, l.vz];
       [vx, vz] = frei;
       setze(vx, vz);
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stapeln } from '../src/modell.js';
-import { bewegGruppe, anWand, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, vereinigung } from '../src/aktionen.js';
+import { bewegGruppe, ziehGruppe, ueberschneidung, anWand, verschiebe, abstandVorne, unterlage, setzeUnterlage, freierGurtX, vereinigung } from '../src/aktionen.js';
 
 const flaeche = { laenge: 13.6, breite: 2.48 };
 let n = 0;
@@ -170,4 +170,20 @@ test('Nicht ineinander schieben: Überschneidung erkennen, Aufeinanderstellen er
   const daneben = [palette('p', 0), kiste('k', 0.9)];         // Mitte neben der EPAL: steht am Boden und ragt hinein
   assert.equal(ueberschneidung(daneben, new Set(['k']))?.id, 'p');
   assert.equal(ueberschneidung([matte('m', 0), kiste('k', 0.3)], new Set(['k'])), null); // RHM stört nicht
+});
+
+test('Ziehen: Ladung löst sich von der EPAL, verbändert bleibt sie dran, EPAL nimmt alles mit', () => {
+  const o = [matte('m', 0), palette('p', 0), kiste('k', 0), kiste('oben', 0)];
+  let lage = stapeln(o);
+  const z = ziehGruppe(o, lage, o[2]);
+  assert.deepEqual(z.gruppe.map((a) => a.id).sort(), ['k', 'oben']);
+  assert.deepEqual(z.unterlage.map((a) => a.id).sort(), ['m', 'p']);
+  assert.deepEqual(ziehGruppe(o, lage, o[1]).gruppe.map((a) => a.id).sort(), ['k', 'm', 'oben', 'p']);
+  // halb heruntergezogen: Überschneidung mit der eigenen EPAL zählt beim Ziehen nicht
+  o[2].x = o[3].x = 0.8; lage = stapeln(o);
+  assert.ok(ueberschneidung(o, new Set(['k', 'oben'])));
+  assert.equal(ueberschneidung(o, new Set(['k', 'oben']), new Set(['m', 'p'])), null);
+  // verbändert: ganze Einheit
+  o[2].x = o[3].x = 0; o[1].verbaendert = true; lage = stapeln(o);
+  assert.deepEqual(ziehGruppe(o, lage, o[2]).gruppe.map((a) => a.id).sort(), ['k', 'm', 'oben', 'p']);
 });

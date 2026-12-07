@@ -39,7 +39,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 - **Prüfung je Ladeeinheit:** vorwärts, rückwärts, seitlich, Kippen; Formschluss, Blockverband, Zurrpunkte, Stirnwand, Bordwände, Achslasten, Übermaß
 - **Fahrt-Simulation:** Vollbremsung, Kurve, Ausweichen, Anfahren
 - **Bedienung:**
-  - Ziehen und Pfeile, ohne dass Teile ineinander rutschen
+  - Ziehen und Pfeile, ohne dass Teile ineinander rutschen. Gezogene Ladung löst sich von ihrer EPAL (außer verbändert); wer die EPAL zieht, nimmt alles darauf mit. Pfeile und „An Wand“ bewegen die ganze Einheit.
   - Ganze Ladereihe verschieben, Stellplätze für EPAL
   - Rückgängig/Wiederholen, Maßkette, Draufsicht und 3D
 - **Speichern, Link teilen, Ladeprotokoll** (drucken bzw. als PDF speichern; mit Angaben zur Beförderung, Rechengrundlage und Kontrolle vor Abfahrt, angelehnt an EN 12195-1 Anhang C)

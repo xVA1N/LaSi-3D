@@ -27,6 +27,23 @@ export function bewegGruppe(objekte, lage, o) {
   return { wurzel, gruppe: objekte.filter((a) => ids.has(a.id)) };
 }
 
+/**
+ * Was beim Ziehen mit dem Finger mitgeht: Ladung löst sich von ihrer Unterlage (nur sie und was darauf steht),
+ * außer sie ist mit der EPAL verbändert. Unterlagen (EPAL, RHM) nehmen alles mit, was darauf steht.
+ * unterlage: Teile der Einheit, die liegen bleiben (beim Ziehen keine Überschneidung mit ihnen prüfen).
+ */
+export function ziehGruppe(objekte, lage, o) {
+  const einheit = bewegGruppe(objekte, lage, o);
+  const fest = () => { for (let t = traeger(lage, o); t; t = traeger(lage, t)) if (t.typ === 'palette' && t.verbaendert && !t.hochkant) return true; return false; };
+  if (o.typ !== 'ladung' || einheit.wurzel === o || fest()) return { ...einheit, unterlage: [] };
+  const ids = new Set([o.id]);
+  for (let neu = true; neu;) {
+    neu = false;
+    for (const a of objekte) { const t = traeger(lage, a); if (t && ids.has(t.id) && !ids.has(a.id)) { ids.add(a.id); neu = true; } }
+  }
+  return { wurzel: o, gruppe: objekte.filter((a) => ids.has(a.id)), unterlage: einheit.gruppe.filter((a) => !ids.has(a.id)) };
+}
+
 export function vereinigung(gruppe) {
   const fs = gruppe.map(fussabdruck);
   return { x0: Math.min(...fs.map((f) => f.x0)), x1: Math.max(...fs.map((f) => f.x1)), z0: Math.min(...fs.map((f) => f.z0)), z1: Math.max(...fs.map((f) => f.z1)) };
@@ -238,7 +255,7 @@ export function stufeSetzen(objekte, gruppe, wurzel) {
  * hineinschieben nicht. RHM stößt nur an RHM; Sperr-/Klemmbalken sitzen in ihrer Höhe in den Seitenschienen.
  * Gibt das erste getroffene Teil zurück oder null.
  */
-export function ueberschneidung(objekte, ids) {
+export function ueberschneidung(objekte, ids, ignorieren = new Set()) {
   const lage = stapeln(objekte);
   const hoehe = (o) => {
     if (o.art === 'sperrbalken') return [0.86, 0.94];
@@ -251,7 +268,7 @@ export function ueberschneidung(objekte, ids) {
     if (!ids.has(a.id)) continue;
     const fa = fussabdruck(a), [ya0, ya1] = hoehe(a);
     for (const b of objekte) {
-      if (ids.has(b.id)) continue;
+      if (ids.has(b.id) || ignorieren.has(b.id)) continue;
       if ((a.typ === 'rhm') !== (b.typ === 'rhm')) continue; // RHM liegt unter allem, stößt nur an RHM
       const fb = fussabdruck(b), [yb0, yb1] = hoehe(b);
       const flaeche = fa.x0 < fb.x1 - rand && fb.x0 < fa.x1 - rand && fa.z0 < fb.z1 - rand && fb.z0 < fa.z1 - rand;
