@@ -1,4 +1,4 @@
-/* Unterricht: Lehrende, Teilnehmer, Vorführen */
+/* Unterricht: Lehrende, Teilnehmer */
 a.knopf { display: inline-block; padding: 9px 13px; border-radius: 10px; background: var(--knopf); color: var(--knopf-text); font-weight: 600; text-decoration: none; }
 button.klein { padding: 3px 9px; font-size: .78rem; font-weight: 500; }
 .unterrichtsliste { display: grid; gap: 10px; margin: 12px 0; }
@@ -9,18 +9,6 @@ button.klein { padding: 3px 9px; font-size: .78rem; font-weight: 500; }
 .stufe.mittel { background: #ffc40033; color: #8a6400; }
 .stufe.schwer { background: #b3382c1f; color: var(--schlecht); }
 @media (prefers-color-scheme: dark) { .stufe.mittel { color: var(--gelb); } }
-.baukasten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; margin-bottom: 12px; }
-@media (max-width: 640px) { .baukasten { grid-template-columns: 1fr; } }
-.bausteine { display: flex; flex-direction: column; gap: 6px; }
-.bausteine button { text-align: left; font-weight: 500; padding: 7px 10px; font-size: .9rem; }
-.folienliste { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
-.folienliste li { padding: 6px 8px; border: 1px solid var(--rand); border-radius: 10px; background: var(--hg); }
-.folienliste li { display: list-item; }
-.folienliste li > span:first-child { display: inline-block; width: calc(100% - 110px); vertical-align: top; }
-.folienliste .pfeile { float: right; display: inline-flex; gap: 3px; }
-.folienliste .pfeile button { padding: 2px 8px; font-size: .85rem; }
-.folienliste .eigen input, .folienliste .eigen textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; margin: 0 0 4px; padding: 5px 7px; border: 1px solid var(--rand); border-radius: 8px; background: var(--karte); color: var(--text); }
-.folienliste .eigen input { font-weight: 600; }
 .stufenfilter { margin-bottom: 4px; }
 .stufenfilter button { text-transform: capitalize; }
 .auswahl { display: grid; gap: 2px; }
@@ -29,7 +17,6 @@ button.klein { padding: 3px 9px; font-size: .78rem; font-weight: 500; }
 .auswahl label small { display: block; color: var(--leise); font-size: .8rem; }
 .auswahl input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--knopf); }
 .kurscode { font: 700 1.9rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; margin: 4px 0; }
-.kurscode.gross { font-size: 3.2rem; text-align: center; margin: 24px 0 0; }
 .ergform { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
 .ergform input, .beitreten input { font: inherit; padding: 9px 11px; border: 1px solid var(--rand); border-radius: 10px; background: var(--karte); color: var(--text); flex: 1 1 140px; min-width: 0; }
 .beitreten { display: grid; gap: 12px; max-width: 420px; margin-top: 16px; }
@@ -44,16 +31,3 @@ button.klein { padding: 3px 9px; font-size: .78rem; font-weight: 500; }
 .ergebniscode { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--karte); border: 2px dashed var(--rand); margin: 4px 0 14px; }
 .ergebniscode.gut { border-style: solid; border-color: var(--gut); }
 .ergebniscode b { font: 700 1.7rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
-/* Vorführen: ganze Fläche für die Folie */
-html.vortrag .beamer-knopf, html.vortrag #rechner > .zurueck { display: none; }
-html.vortrag #rechner { max-width: none; padding: 0; }
-.folie { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; padding: 5vh 6vw 2vh; font-size: clamp(18px, 2.4vw, 34px); }
-.folie h1 { font-size: 1.8em; margin: 0 0 .7em; padding-bottom: .3em; border-bottom: 4px solid var(--knopf); }
-.folie-inhalt { flex: 1; align-content: start; }
-.folie-inhalt.mit-bild { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4vw; align-items: center; }
-.folie-inhalt ul { margin: 0; padding-left: 1.1em; } .folie-inhalt li { margin: 0 0 .6em; line-height: 1.35; }
-.folie-inhalt .bild { width: 100%; height: auto; }
-.folie-fuss { display: flex; justify-content: center; align-items: center; gap: 14px; font-size: 16px; color: var(--leise); padding-top: 12px; }
-@media print { .ergform, #erg-meldung, .baukasten, .stufenfilter, .auswahl, .folienliste, [data-tweg] { display: none !important; } }
-.folie-inhalt:has(+ .kurscode) { flex: none; }
-.folie .kurscode.gross { margin: 6vh auto auto; padding: .3em .8em; border: 4px solid var(--knopf); border-radius: 18px; background: var(--karte); }

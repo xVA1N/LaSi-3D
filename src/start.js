@@ -5,7 +5,6 @@ import { REIBWERTE, MU_RHM } from './modell.js';
 import { MATERIALIEN } from './daten.js';
 import { zeigeLernkarten, zeigeTabellen, zeigeTest, beamerKnopf } from './lernseiten.js';
 import { zeigeUnterrichte, zeigeUnterricht } from './lehrer.js';
-import { zeigeVortrag, beendeVortrag } from './vortrag.js';
 import { zeigeKurs } from './teilnehmer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -333,10 +332,9 @@ let simulatorGeladen = false;
 function zeige() {
   const h = location.hash.replace(/^#/, '');
   const [teil, wert = ''] = h.split('/');
-  const seite = ['lernkarten', 'tabellen', 'test', 'unterricht', 'vortrag', 'kurs'].includes(teil) ? teil : null;
+  const seite = ['lernkarten', 'tabellen', 'test', 'unterricht', 'kurs'].includes(teil) ? teil : null;
   const rechner = (teil === 'rechner' && RECHNER.find((r) => r.id === wert)) || (seite && { seite });
   const sim = h === '3d' || teil === 'uebung';
-  beendeVortrag();
   const inhalt = $('rechner-inhalt');
   inhalt.onclick = inhalt.onchange = inhalt.onsubmit = null;
   $('start').hidden = sim || !!rechner;
@@ -347,7 +345,6 @@ function zeige() {
   else if (rechner?.seite === 'tabellen') zeigeTabellen();
   else if (rechner?.seite === 'test') zeigeTest();
   else if (rechner?.seite === 'unterricht') (wert === '' ? zeigeUnterrichte() : zeigeUnterricht(+wert));
-  else if (rechner?.seite === 'vortrag') zeigeVortrag(+wert, { kraft: kraftBild, nieder: niederBild, diagonal: diagonalBild });
   else if (rechner?.seite === 'kurs') zeigeKurs(decodeURIComponent(wert));
   else if (rechner) { $('rechner-inhalt').onclick = null; zeigeRechner(rechner); }
   if (sim && !simulatorGeladen) { simulatorGeladen = true; import('./main.js'); }

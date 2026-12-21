@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import { kursCode, liesKurs, ergebnisCode, liesErgebnis, stufeFrage, gruppiere } from '../src/kurs.js';
 import { TESTFRAGEN } from '../src/testfragen.js';
 import { UEBUNGEN } from '../src/uebungen.js';
-import { BAUSTEINE, folie } from '../src/folien.js';
-import { pptx } from '../src/pptx.js';
 
 test('Kurs-Code: hin und zurück, Tippfehler werden erkannt', () => {
   const fragen = [0, 3, 7, 41], uebungen = ['erste', 'rohr', 'sperrbalken'];
@@ -43,11 +41,3 @@ test('Kurs-Code passt zur Länge der Listen (sonst neue Version anlegen)', () =>
   assert.equal(UEBUNGEN.length, 9);
 });
 
-test('Folien und PowerPoint', () => {
-  assert.equal(new Set(BAUSTEINE.map((b) => b.id)).size, BAUSTEINE.length);
-  assert.deepEqual(folie({ titel: 'Lager', text: 'a\n\n b ' }), { titel: 'Lager', punkte: ['a', 'b'] });
-  const daten = pptx([folie({ baustein: 'warum' }), { titel: 'Ä & <ö>', punkte: [] }]);
-  assert.equal(daten[0], 0x50); assert.equal(daten[1], 0x4b); // PK
-  const text = new TextDecoder().decode(daten);
-  assert.ok(text.includes('ppt/slides/slide2.xml') && text.includes('Ä &amp; &lt;ö&gt;'));
-});

@@ -22,7 +22,7 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 - Übungsaufgaben (9 Aufgaben mit Prüfen, Tipp, Musterlösung, Sternen)
 - Lernkarten (24 Karten) und Tabellen zum Nachschlagen (u. a. Reibbeiwerte nach EN 12195-1 Tabelle B.1)
 - Wissenstest (je Durchgang 20 zufällige aus 42 Fragen, Auswertung, Druck als Nachweis der Unterweisung)
-- Unterricht für Lehrende: Präsentation aus Bausteinen und eigenen Folien (Vorführen oder als PowerPoint), Quizfragen und 3D-Aufgaben nach Schwierigkeit wählen, Kurs-Code für die Teilnehmer, Ergebnisse per Ergebnis-Code eintragen und drucken
+- Unterricht für Lehrende: Quizfragen und 3D-Aufgaben nach Schwierigkeit wählen, Kurs-Code für die Teilnehmer, Ergebnisse per Ergebnis-Code eintragen und drucken
 - Kurs beitreten: Code und Name eingeben, Quiz und 3D-Aufgaben lösen, Ergebnis-Code für die Lehrkraft (ohne Server, an den Namen gebunden)
 - Beamer-Modus: große Schrift für den Unterricht (Knopf „⛶ Beamer“, bleibt gespeichert)
 - Rechner: Niederzurren, Diagonalzurren, Sicherungskraft, Kippen, Belastungswinkel, Stirnwand – jeweils mit Bild, Formel und eingesetzten Werten
@@ -51,9 +51,9 @@ Ladungssicherung am Lkw zum Üben, Nachrechnen und Verstehen. Die Seite läuft k
 | Datei | Inhalt |
 |---|---|
 | `index.html` | Grundgerüst: Startseite, Rechnerseite, Simulator mit Bedienfeld |
-| `src/start.js` | Startseite, Navigation (`#3d`, `#uebung`, `#rechner/…`, `#lernkarten`, `#tabellen`, `#test`, `#unterricht`, `#vortrag/…`, `#kurs`), Rechner-Oberfläche |
+| `src/start.js` | Startseite, Navigation (`#3d`, `#uebung`, `#rechner/…`, `#lernkarten`, `#tabellen`, `#test`, `#unterricht`, `#kurs`), Rechner-Oberfläche |
 | `src/kurs.js` | Kurs- und Ergebnis-Code, Schwierigkeit der Quizfragen, Speicher im Browser |
-| `src/lehrer.js`, `src/vortrag.js`, `src/folien.js`, `src/pptx.js` | Unterricht für Lehrende: Folien-Bausteine, Vorführen, PowerPoint-Export, Aufgaben, Ergebnisse |
+| `src/lehrer.js` | Unterricht für Lehrende: Aufgaben nach Schwierigkeit, Code, Ergebnisse |
 | `src/teilnehmer.js` | Kurs für Teilnehmer: beitreten, Quiz, 3D-Aufgaben (`#uebung/<id>`), Ergebnis-Code |
 | `src/main.js` | Startet den Simulator (lädt die Teile aus `src/sim/`) |
 | `src/sim/zustand.js` | Beladung, Auswahl, Verlauf, Zugriff auf Fahrzeug und Teile |
