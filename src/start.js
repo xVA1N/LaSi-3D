@@ -4,6 +4,9 @@ import { sicherungskraft, diagonalzurren, kippen, belastungswinkel } from './rec
 import { REIBWERTE, MU_RHM } from './modell.js';
 import { MATERIALIEN } from './daten.js';
 import { zeigeLernkarten, zeigeTabellen, zeigeTest, beamerKnopf } from './lernseiten.js';
+import { zeigeUnterrichte, zeigeUnterricht } from './lehrer.js';
+import { zeigeVortrag, beendeVortrag } from './vortrag.js';
+import { zeigeKurs } from './teilnehmer.js';
 
 const $ = (id) => document.getElementById(id);
 const zahl = (v, nk = 0) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }) : '–');
@@ -329,9 +332,13 @@ function zeigeRechner(r) {
 let simulatorGeladen = false;
 function zeige() {
   const h = location.hash.replace(/^#/, '');
-  const seite = ['lernkarten', 'tabellen', 'test'].includes(h) ? h : null;
-  const rechner = (h.startsWith('rechner/') && RECHNER.find((r) => r.id === h.slice(8))) || (seite && { seite });
-  const sim = h === '3d' || h === 'uebung';
+  const [teil, wert = ''] = h.split('/');
+  const seite = ['lernkarten', 'tabellen', 'test', 'unterricht', 'vortrag', 'kurs'].includes(teil) ? teil : null;
+  const rechner = (teil === 'rechner' && RECHNER.find((r) => r.id === wert)) || (seite && { seite });
+  const sim = h === '3d' || teil === 'uebung';
+  beendeVortrag();
+  const inhalt = $('rechner-inhalt');
+  inhalt.onclick = inhalt.onchange = inhalt.onsubmit = null;
   $('start').hidden = sim || !!rechner;
   $('rechner').hidden = !rechner;
   document.querySelector('.layout').hidden = !sim;
@@ -339,6 +346,9 @@ function zeige() {
   if (rechner?.seite === 'lernkarten') zeigeLernkarten();
   else if (rechner?.seite === 'tabellen') zeigeTabellen();
   else if (rechner?.seite === 'test') zeigeTest();
+  else if (rechner?.seite === 'unterricht') (wert === '' ? zeigeUnterrichte() : zeigeUnterricht(+wert));
+  else if (rechner?.seite === 'vortrag') zeigeVortrag(+wert, { kraft: kraftBild, nieder: niederBild, diagonal: diagonalBild });
+  else if (rechner?.seite === 'kurs') zeigeKurs(decodeURIComponent(wert));
   else if (rechner) { $('rechner-inhalt').onclick = null; zeigeRechner(rechner); }
   if (sim && !simulatorGeladen) { simulatorGeladen = true; import('./main.js'); }
   window.scrollTo(0, 0);

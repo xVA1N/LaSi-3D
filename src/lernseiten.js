@@ -2,6 +2,7 @@
 import { LERNKARTEN, tabellen } from './lernen.js';
 import { TESTFRAGEN, BESTANDEN_AB, FRAGEN_JE_TEST } from './testfragen.js';
 import './unterricht.css';
+import './kurs.css';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
